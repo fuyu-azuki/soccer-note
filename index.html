@@ -1,0 +1,1070 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>サッカーノート</title>
+<style>
+:root{
+--green:#22c55e; --green-d:#15803d; --navy:#0f2a4a; --navy2:#16365e;
+--ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f2f7f3; --card:#fff;
+--orange-bg:#fff3e0; --orange-line:#ffb74d; --orange-ink:#7a3e00;
+--s1:#e8f7ec; --s2:#e6f1fd; --s3:#fdeaf2; --s4:#fdf6d8;
+--radius:16px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-bottom:120px}
+body{margin:0;font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:86px}
+button,[role="button"],select,input,textarea{font-family:inherit}
+button{min-height:44px;cursor:pointer}
+input,textarea,select{min-height:44px;font-size:16px}
+
+/* ヘッダー */
+header.top{
+background:linear-gradient(100deg,#2fd35f 0%,#12a150 38%,#0d4d6b 78%,#0f2a4a 100%);
+color:#fff;padding:12px 16px 13px;position:relative;overflow:hidden;
+}
+header.top::after{content:"";position:absolute;right:-30px;top:-40px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.08)}
+.top-row{display:flex;align-items:center;gap:12px;max-width:680px;margin:0 auto;position:relative;z-index:1}
+.ball{width:52px;height:52px;background:#fff;border-radius:50%;display:grid;place-items:center;font-size:30px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.top-titles{flex:1;min-width:0}
+.top-titles h1{margin:0;font-size:24px;letter-spacing:.02em;line-height:1.15}
+.top-titles p{margin:3px 0 0;font-size:13px;opacity:.92}
+.home-btn{flex:none;background:rgba(255,255,255,.16);color:#fff;border:1.5px solid rgba(255,255,255,.65);border-radius:999px;padding:8px 12px;font-size:12.5px;font-weight:700;line-height:1.25;text-align:center}
+.home-btn:active{background:rgba(255,255,255,.3)}
+
+main{max-width:680px;margin:0 auto;padding:10px 14px 8px}
+.view{display:none}
+.view.active{display:block}
+
+/* 目標ボード */
+.goals{background:linear-gradient(160deg,var(--navy2),var(--navy));color:#fff;border-radius:20px;padding:13px 14px;box-shadow:0 6px 18px rgba(15,42,74,.25)}
+.goals-head{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.goals-head h2{margin:0;font-size:19px;flex:1}
+.pill{background:#fbbf24;color:#3a2a00;font-size:10.5px;font-weight:800;letter-spacing:.12em;padding:4px 9px;border-radius:999px}
+.edit-btn{background:#fff;color:var(--navy);border:none;border-radius:999px;padding:6px 16px;font-weight:800;font-size:14px;min-height:38px}
+.goal-card{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:10px 12px;margin-top:8px}
+.lbl{font-size:13.5px;font-weight:800;margin-bottom:5px;letter-spacing:.02em}
+.lbl.gold{color:#fbbf24}
+.lbl.sky{color:#38bdf8}
+.val{font-size:16.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.val.empty{color:rgba(255,255,255,.55);font-size:14px}
+
+/* つぎにやること */
+.next-card{margin-top:14px;background:var(--orange-bg);border:2px solid var(--orange-line);border-radius:var(--radius);padding:13px 15px}
+.nc-title{font-weight:800;color:var(--orange-ink);font-size:14px;margin-bottom:4px}
+.nc-body{font-size:17px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.nc-date{font-size:12px;color:var(--orange-ink);opacity:.75;margin-top:5px}
+
+/* 確認カード */
+.check-card{margin-top:14px;background:#fff;border:2px solid #93c5fd;border-radius:var(--radius);padding:13px 15px}
+.check-card h3{margin:0 0 4px;font-size:16px}
+.target{background:#eff6ff;border-radius:10px;padding:9px 11px;font-size:15.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.check-btns{display:flex;gap:8px;margin-top:10px}
+.check-btns button{flex:1;border-radius:999px;border:2px solid var(--line);background:#fff;font-weight:800;font-size:15px;padding:8px 4px}
+.check-btns button.sel-good{background:#dcfce7;border-color:#22c55e}
+.check-btns button.sel-close{background:#fef9c3;border-color:#eab308}
+.check-btns button.sel-no{background:#fee2e2;border-color:#ef4444}
+.check-done{margin-top:9px;font-size:13.5px;color:var(--green-d);font-weight:700}
+
+/* フォーム共通 */
+.field{margin-top:9px}
+label.flabel{display:block;font-weight:800;font-size:15px;margin-bottom:6px}
+input[type="date"],input[type="text"],input[type="number"],textarea{
+width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;color:var(--ink);
+}
+textarea{resize:vertical;line-height:1.6;min-height:74px}
+input:focus,textarea:focus{outline:2.5px solid #86efac;outline-offset:1px;border-color:#22c55e}
+::placeholder{color:#9ca3af;font-size:14px}
+
+.toggle{display:flex;background:#e5e7eb;border-radius:999px;padding:4px;gap:4px}
+.toggle button{flex:1;border:none;background:transparent;border-radius:999px;font-size:16px;font-weight:800;color:#4b5563;padding:9px}
+.toggle button.on-practice{background:#22c55e;color:#fff;box-shadow:0 2px 6px rgba(34,197,94,.4)}
+.toggle button.on-match{background:#3b82f6;color:#fff;box-shadow:0 2px 6px rgba(59,130,246,.4)}
+
+section.sec{border-radius:var(--radius);padding:12px;margin-top:11px;border:1.5px solid rgba(0,0,0,.05)}
+section.sec.s1{background:var(--s1)} section.sec.s2{background:var(--s2)}
+section.sec.s3{background:var(--s3)} section.sec.s4{background:var(--s4)}
+.sec-head{display:flex;align-items:flex-start;gap:9px;margin-bottom:8px}
+.sec-num{flex:none;width:28px;height:28px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:900;font-size:15px;margin-top:1px}
+.sec-num.n1{background:#22c55e}.sec-num.n2{background:#3b82f6}.sec-num.n3{background:#ec4899}.sec-num.n4{background:#d97706}
+.sec-head h3{margin:0;font-size:15.8px;line-height:1.45;flex:1}
+.req{background:#ef4444;color:#fff;font-size:11px;font-weight:800;border-radius:999px;padding:3px 8px;flex:none;margin-top:3px}
+.sec-desc{font-size:13.5px;color:#4b5563;margin:0 0 9px;line-height:1.55}
+.hint{background:rgba(255,255,255,.75);border-radius:10px;padding:9px 11px;font-size:13.5px;line-height:1.55;margin-top:10px;color:#374151}
+
+.practice-set{background:rgba(255,255,255,.8);border-radius:12px;padding:11px;margin-top:10px}
+.ps-head{display:flex;align-items:center;margin-bottom:7px}
+.ps-head b{flex:1;font-size:14.5px}
+.del-btn{background:#fff;border:1.5px solid #fca5a5;color:#dc2626;border-radius:999px;font-size:13px;font-weight:700;padding:5px 13px;min-height:36px}
+.practice-set label{display:block;font-size:13px;font-weight:700;margin:8px 0 4px;color:#374151}
+.add-btn{width:100%;margin-top:12px;background:#fff;border:2px dashed #22c55e;color:var(--green-d);border-radius:12px;font-weight:800;font-size:15px;padding:10px}
+.score-row{display:flex;align-items:center;gap:8px}
+.score-row input{width:76px;text-align:center;font-size:19px;font-weight:800}
+.score-row span{font-weight:800;font-size:16px}
+
+.save-btn{width:100%;margin-top:20px;background:linear-gradient(100deg,#22c55e,#16a34a);color:#fff;border:none;border-radius:999px;font-size:18px;font-weight:900;padding:14px;box-shadow:0 4px 12px rgba(34,197,94,.35)}
+.save-btn:active{transform:scale(.99)}
+.warn{display:none;background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;border-radius:12px;padding:11px 13px;font-size:14.5px;line-height:1.6;margin-top:14px}
+.after-save{display:none;margin-top:12px;background:#ecfdf5;border:1.5px solid #6ee7b7;border-radius:12px;padding:13px}
+.after-save p{margin:0 0 10px;font-weight:800;color:#065f46;font-size:15px}
+.line-btn{display:inline-flex;align-items:center;gap:7px;background:#06c755;color:#fff;border:none;border-radius:999px;font-weight:900;font-size:15.5px;padding:11px 20px}
+.sub-btn{background:#fff;border:1.5px solid var(--line);border-radius:999px;font-weight:700;font-size:14px;padding:9px 16px;color:var(--ink)}
+
+/* 履歴 */
+.card{background:var(--card);border:1.5px solid var(--line);border-radius:var(--radius);padding:15px;margin-top:14px}
+.card h2{margin:0 0 4px;font-size:18px}
+.desc{font-size:13.5px;color:var(--muted);line-height:1.6;margin:4px 0 10px}
+.personal-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px dashed var(--line)}
+.personal-row:last-child{border-bottom:none}
+.pn{font-size:14px;color:var(--muted)}
+.pv{font-size:17px;font-weight:800}
+.personal-add{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.personal-add input{flex:1;min-width:110px}
+.best-box{margin-top:12px;background:#fffbeb;border:1.5px solid #fcd34d;border-radius:12px;padding:10px 12px}
+.best-box h3{margin:0 0 4px;font-size:15.5px}
+.best-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px dashed #fde68a}
+.best-row:last-child{border-bottom:none}
+.count-note{font-size:13.5px;color:var(--muted);margin-top:14px;font-weight:700}
+.rec{border:1.5px solid var(--line);border-radius:14px;margin-top:10px;background:#fff;overflow:hidden}
+.rec-head{width:100%;display:flex;align-items:center;gap:9px;background:none;border:none;text-align:left;padding:13px 14px;font-size:15px}
+.badge{flex:none;font-size:11.5px;font-weight:800;color:#fff;border-radius:999px;padding:3px 10px}
+.badge.practice{background:#22c55e}.badge.match{background:#3b82f6}
+.rh-main{flex:1;min-width:0}
+.rh-date{font-weight:800}
+.rh-sub{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chev{color:#9ca3af;font-size:13px;flex:none}
+.rec-body{display:none;border-top:1px dashed var(--line);padding:12px 14px;font-size:15px;line-height:1.65}
+.rec-body.show{display:block}
+.rec-body h4{margin:12px 0 3px;font-size:13.5px;color:var(--muted)}
+.rec-body h4:first-child{margin-top:0}
+.rb-text{white-space:pre-wrap;word-break:break-word}
+.check-result{display:inline-block;background:#fef9c3;border-radius:999px;padding:2px 11px;font-size:13px;font-weight:800;margin-top:2px}
+.rec-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+.empty-note{color:var(--muted);font-size:14.5px;line-height:1.7;padding:8px 2px}
+.data-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.data-btns button{background:#fff;border:1.5px solid var(--line);border-radius:12px;font-weight:700;font-size:14px;padding:11px 8px;color:var(--ink);line-height:1.4}
+.data-btns button:active{background:#f3f4f6}
+.print-btn{width:100%;margin-top:14px;background:var(--navy);color:#fff;border:none;border-radius:999px;font-weight:900;font-size:16px;padding:13px}
+
+/* 下部タブ */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1.5px solid var(--line);display:flex;z-index:40;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;background:none;border:none;font-size:15.5px;font-weight:800;color:#9ca3af;padding:13px 6px 11px;border-top:3.5px solid transparent}
+nav.tabs button.on{color:var(--green-d);border-top-color:#22c55e}
+
+/* モーダル */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:60;align-items:flex-end;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+.modal h2{margin:0 0 12px;font-size:19px}
+.modal p,.modal li{font-size:14.5px;line-height:1.7}
+.modal ol{padding-left:20px;margin:8px 0}
+.close-btn{width:100%;margin-top:14px;background:var(--navy);color:#fff;border:none;border-radius:999px;font-weight:800;font-size:15.5px;padding:12px}
+@media(min-width:640px){.modal-bg{align-items:center}.modal{border-radius:22px}}
+
+/* トースト */
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;font-weight:800;font-size:16px;padding:13px 24px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:80;box-shadow:0 8px 20px rgba(0,0,0,.3);white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* 印刷 */
+#printArea{display:none}
+@media print{
+body{background:#fff;padding:0}
+header.top,main,nav.tabs,.toast,.modal-bg{display:none!important}
+#printArea{display:block;color:#000;font-family:"Yu Gothic","Hiragino Sans",sans-serif}
+#printArea h1{font-size:20pt;margin:0 0 4pt}
+#printArea .p-sub{font-size:10pt;color:#444;margin-bottom:14pt}
+#printArea h2{font-size:14pt;border-bottom:2pt solid #000;padding-bottom:3pt;margin:16pt 0 8pt}
+#printArea .p-goal{border:1.2pt solid #000;border-radius:6pt;padding:8pt 10pt;margin-bottom:8pt;page-break-inside:avoid}
+#printArea .pl{font-size:9pt;font-weight:700;color:#333}
+#printArea .pv2{font-size:12pt;line-height:1.5;white-space:pre-wrap}
+#printArea .p-rec{border:1pt solid #666;border-radius:6pt;padding:9pt 11pt;margin-bottom:9pt;page-break-inside:avoid}
+#printArea .ph{font-weight:700;font-size:11.5pt;margin-bottom:5pt}
+#printArea .p-rec h4{margin:7pt 0 2pt;font-size:9.5pt;color:#333}
+#printArea .pt{font-size:11pt;line-height:1.55;white-space:pre-wrap}
+#printArea .p-personal{font-size:11pt;line-height:1.7}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+<div class="top-row">
+<div class="ball" aria-hidden="true"><svg viewBox="0 0 48 48" width="40" height="40" role="img" aria-label="サッカーボール"><circle cx="24" cy="24" r="21" fill="#ffffff" stroke="#1f2937" stroke-width="2.2"/><polygon points="24,14.5 33,21 29.6,31 18.4,31 15,21" fill="#1f2937"/><path d="M24 14.5 V5.5 M33 21 L42 17.5 M29.6 31 L34.5 39 M18.4 31 L13.5 39 M15 21 L6 17.5" stroke="#1f2937" stroke-width="2"/><path d="M21 3.8 L27 3.8 L29 9 L24 12 L19 9 Z M43.5 15 L45 21 L40.5 25.5 L36.5 21.5 Z M36.5 40.5 L31 43.5 L27.5 37.5 L32 34.5 Z M11.5 40.5 L16 43.5 L20.5 37.5 L16 34.5 Z M4.5 15 L3 21 L7.5 25.5 L11.5 21.5 Z" fill="#1f2937"/></svg></div>
+<div class="top-titles">
+<h1>サッカーノート</h1>
+<p>書いて、ふりかえって、うまくなろう！</p>
+</div>
+<button class="home-btn" id="homeGuideBtn" type="button">🏠 ホーム画面<br>におく</button>
+</div>
+</header>
+
+<main>
+<!-- ===== 画面1：ノートを書く ===== -->
+<div class="view active" id="viewWrite">
+
+<div class="goals">
+<div class="goals-head">
+<h2>ぼくの目標ボード</h2>
+<span class="pill">MY GOALS</span>
+<button class="edit-btn" id="goalEditBtn" type="button">なおす</button>
+</div>
+<div class="goal-card">
+<div class="lbl gold">★ 卒業するまでの大きな目標</div>
+<div class="val" id="goalBigView"></div>
+</div>
+<div class="goal-card">
+<div class="lbl sky">◆ 今月の目標</div>
+<div class="val" id="goalMonthlyView"></div>
+</div>
+</div>
+
+<div class="next-card" id="nextCard" style="display:none">
+<div class="nc-title">🔥 つぎの練習までに やること（まえに きめたこと）</div>
+<div class="nc-body" id="nextCardBody"></div>
+<div class="nc-date" id="nextCardDate"></div>
+</div>
+
+<div class="check-card" id="checkCard" style="display:none">
+<h3>まえに きめたこと、できた？</h3>
+<div class="target" id="checkTarget"></div>
+<div class="check-btns">
+<button type="button" data-check="できた">😄 できた</button>
+<button type="button" data-check="おしい">😤 おしい</button>
+<button type="button" data-check="できなかった">😢 できなかった</button>
+</div>
+<div class="check-done" id="checkDone" style="display:none"></div>
+</div>
+
+<div class="field">
+<label class="flabel" for="dateInput">📅 日づけ</label>
+<input type="date" id="dateInput">
+</div>
+
+<div class="field">
+<label class="flabel">どっちの きろく？</label>
+<div class="toggle" role="group" aria-label="練習か試合か">
+<button type="button" id="togglePractice" class="on-practice">🏃 練習</button>
+<button type="button" id="toggleMatch">⚔️ 試合</button>
+</div>
+</div>
+
+<!-- セクション1：練習 -->
+<section class="sec s1" id="secPractice">
+<div class="sec-head"><span class="sec-num n1">1</span><h3>やった練習と「ねらい」</h3></div>
+<p class="sec-desc">やった練習と、その練習の「ねらい（なんのために するか）」を書こう。</p>
+<div id="practiceList"></div>
+<button class="add-btn" id="addPracticeBtn" type="button">＋ 練習メニューをふやす</button>
+<div class="hint">💡 なんのための練習か分からなければ、コーチに きいてみよう！</div>
+</section>
+
+<!-- セクション1：試合 -->
+<section class="sec s1" id="secMatch" style="display:none">
+<div class="sec-head"><span class="sec-num n1">1</span><h3>試合のきろく</h3></div>
+<label class="flabel" for="opponentInput" style="font-size:14px">あいてチーム</label>
+<input type="text" id="opponentInput" placeholder="れい：〇〇サッカークラブ">
+<label class="flabel" style="font-size:14px;margin-top:12px">スコア</label>
+<div class="score-row">
+<span>自分たち</span>
+<input type="number" id="scoreFor" min="0" max="99" inputmode="numeric" placeholder="0">
+<span>―</span>
+<input type="number" id="scoreAgainst" min="0" max="99" inputmode="numeric" placeholder="0">
+<span>あいて</span>
+</div>
+<label class="flabel" for="matchMemo" style="font-size:14px;margin-top:12px">試合のふりかえり（自由に書いていいよ）</label>
+<textarea id="matchMemo" placeholder="れい：前半は押せたけど、後半に2点取られた。"></textarea>
+</section>
+
+<section class="sec s2">
+<div class="sec-head"><span class="sec-num n2">2</span><h3>👍 出来た事（うまくいったプレー）</h3><span class="req">必須</span></div>
+<textarea id="goodInput" placeholder="れい：ドリブルで相手を1人かわせた。顔を上げてパスを出せた。"></textarea>
+</section>
+
+<section class="sec s3">
+<div class="sec-head"><span class="sec-num n3">3</span><h3>💪 出来なかった事（つぎの課題）</h3><span class="req">必須</span></div>
+<textarea id="badInput" placeholder="れい：シュートが枠にいかなかった。戻りが遅れて失点した。"></textarea>
+</section>
+
+<section class="sec s4">
+<div class="sec-head"><span class="sec-num n4">4</span><h3>🔥 次の練習までにやる事</h3><span class="req">必須</span></div>
+<p class="sec-desc">家での自主練や、次の練習で一番気をつけることを決めよう！</p>
+<textarea id="nextInput" placeholder="れい：毎日リフティングを50回やる。パスを受ける前に首を振って周りを見る。"></textarea>
+</section>
+
+<div class="card">
+<h2>🏅 自分だけのきろく</h2>
+<p class="desc">リフティングの回数や、かけっこのタイムなど、自分の記録を残そう。同じ名前で書くと、新しい記録に こうしん されるよ。</p>
+<div id="personalListW"></div>
+<div class="best-box">
+<h3>🏆 今までの最高記録</h3>
+<div id="bestListW"></div>
+</div>
+<div class="personal-add">
+<input type="text" id="personalNameW" placeholder="れい：リフティング最高回数">
+<input type="text" id="personalValueW" placeholder="れい：32回">
+<button class="line-btn" id="personalAddBtnW" type="button" style="background:#22c55e">＋ つける</button>
+</div>
+</div>
+
+<div class="warn" id="warnBox"></div>
+
+<button class="save-btn" id="saveBtn" type="button">📝 ノートにのこす</button>
+
+<div class="after-save" id="afterSave">
+<p>のこせたよ！ 家の人に見せよう。</p>
+<button class="line-btn" id="lineAfterSave" type="button">💬 LINEで送る</button>
+<button class="sub-btn" id="goHistoryBtn" type="button">これまでのノートを見る</button>
+</div>
+</div>
+
+<!-- ===== 画面2：これまでのノート ===== -->
+<div class="view" id="viewHistory">
+<div class="card">
+<h2>🏅 自分だけのきろく</h2>
+<p class="desc">リフティングの回数や、かけっこのタイムなど、自分の記録を残そう。同じ名前で書くと、新しい記録に こうしん されるよ。</p>
+<div id="personalList"></div>
+<div class="best-box">
+<h3>🏆 今までの最高記録</h3>
+<div id="bestList"></div>
+</div>
+<div class="personal-add">
+<input type="text" id="personalName" placeholder="れい：リフティング最高回数">
+<input type="text" id="personalValue" placeholder="れい：32回">
+<button class="line-btn" id="personalAddBtn" type="button" style="background:#22c55e">＋ つける</button>
+</div>
+</div>
+
+<button class="print-btn" id="printBtn" type="button">🖨 いんさつする</button>
+
+<p class="count-note" id="recCount"></p>
+<div id="recList"></div>
+
+<div class="card">
+<h2>🛡 データをまもる</h2>
+<p class="desc">スマホが こわれても大丈夫なように、ときどき バックアップしよう。LINEで送った文には ふくげん用データが入っているから、家の人のLINEからも もどせるよ。</p>
+<div class="data-btns">
+<button id="dlBtn" type="button">① データをファイルに保存</button>
+<button id="ulBtn" type="button">② ファイルからもどす</button>
+<button id="copyRestoreBtn" type="button">③ ふくげん用テキストをコピー</button>
+<button id="openRestoreBtn" type="button">④ テキストからふくげん</button>
+</div>
+<input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+<div id="restoreArea" style="display:none;margin-top:12px">
+<label class="flabel" for="restoreText" style="font-size:14px">LINEの文などを、ここに はりつけてね</label>
+<textarea id="restoreText" style="min-height:110px" placeholder="ここにはりつける"></textarea>
+<button class="line-btn" id="doRestoreBtn" type="button" style="width:100%;justify-content:center;margin-top:9px;background:#0f2a4a">このテキストから ふくげんする</button>
+</div>
+</div>
+</div>
+</main>
+
+<nav class="tabs">
+<button id="tabWrite" class="on" type="button">✎ ノートを書く</button>
+<button id="tabHistory" type="button">📖 これまでのノート</button>
+</nav>
+
+<!-- 目標編集モーダル -->
+<div class="modal-bg" id="goalModal">
+<div class="modal" role="dialog" aria-modal="true" aria-label="目標をなおす">
+<h2>🎯 目標をなおす</h2>
+<label class="flabel" for="goalBigInput">卒業するまでの大きな目標</label>
+<textarea id="goalBigInput" placeholder="れい：レギュラーになって、チームの得点王になる！"></textarea>
+<label class="flabel" for="goalMonthlyInput" style="margin-top:12px">今月の目標</label>
+<textarea id="goalMonthlyInput" placeholder="れい：左足でもシュートを打てるようになる。"></textarea>
+<button class="close-btn" id="goalSaveBtn" type="button" style="background:#22c55e">これでOK！</button>
+<button class="close-btn" id="goalCancelBtn" type="button" style="background:#fff;color:#374151;border:1.5px solid var(--line)">やめる</button>
+</div>
+</div>
+
+<!-- ホーム画面案内モーダル -->
+<div class="modal-bg" id="homeModal">
+<div class="modal" role="dialog" aria-modal="true" aria-label="ホーム画面におく方法">
+<h2>🏠 ホーム画面におく方法</h2>
+<p><b>iPhone（Safari）の場合</b></p>
+<ol>
+<li>下の「共有」ボタン（□に↑のマーク）をタップ</li>
+<li>「ホーム画面に追加」をタップ</li>
+<li>右上の「追加」をタップ</li>
+</ol>
+<p><b>Android（Chrome）の場合</b></p>
+<ol>
+<li>右上の「︙」メニューをタップ</li>
+<li>「ホーム画面に追加」（または「アプリをインストール」）をタップ</li>
+</ol>
+<p>ホーム画面に ⚽ のアイコンができたら、次からは それをタップするだけで開けるよ。</p>
+<button class="close-btn" id="homeCloseBtn" type="button">とじる</button>
+</div>
+</div>
+
+<!-- 確認モーダル -->
+<div class="modal-bg" id="confirmModal">
+<div class="modal" role="dialog" aria-modal="true">
+<h2 id="confirmTitle">かくにん</h2>
+<p id="confirmText"></p>
+<button class="close-btn" id="confirmOkBtn" type="button" style="background:#ef4444">はい、実行する</button>
+<button class="close-btn" id="confirmCancelBtn" type="button" style="background:#fff;color:#374151;border:1.5px solid var(--line)">やめる</button>
+</div>
+</div>
+
+<div class="toast" id="toast">✅ できました！</div>
+
+<!-- 印刷用 -->
+<div id="printArea" aria-hidden="true"></div>
+
+<script>
+(function(){
+"use strict";
+var KEY = "satukanoto_data_v2";
+var data = load();
+var currentType = "practice";
+var lastSavedId = null;
+var pendingCheckRecordId = null;
+var confirmCb = null;
+
+function blank(){ return { goals:{big:"",monthly:""}, records:[], personal:[], best:[]};}
+function parseNum(v){
+var m = String(v==null?"":v).match(/-?\d+(\.\d+)?/);
+return m? parseFloat(m[0]): null;
+}
+function buildBest(personal){
+var best = [];
+for(var i=0;i<personal.length;i++){
+if(parseNum(personal[i].value) !== null) best.push({name: personal[i].name, value: personal[i].value});
+}
+return best;
+}
+function load(){
+try{
+var raw = localStorage.getItem(KEY);
+if(!raw) return blank();
+var d = JSON.parse(raw);
+if(!d || typeof d!=="object") return blank();
+d.goals = d.goals || {big:"",monthly:""};
+d.records = Array.isArray(d.records)? d.records: [];
+d.personal = Array.isArray(d.personal)? d.personal: [];
+if(!Array.isArray(d.best)) d.best = buildBest(d.personal);
+return d;
+}catch(e){ return blank();}
+}
+function save(){
+try{ localStorage.setItem(KEY, JSON.stringify(data));}catch(e){}
+}
+function uid(){ return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);}
+function esc(s){
+return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+});
+}
+function fmtDate(iso){
+if(!iso) return "";
+var p = iso.split("-");
+if(p.length!==3) return iso;
+var d = new Date(+p[0], +p[1]-1, +p[2]);
+var youbi = ["日","月","火","水","木","金","土"][d.getDay()];
+return (+p[1]) + "月" + (+p[2]) + "日（" + youbi + "）";
+}
+function todayStr(){
+var d = new Date();
+function z(n){ return (n<10?"0":"")+n;}
+return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());
+}
+function toast(msg){
+var t = document.getElementById("toast");
+t.textContent = msg || "✅ できました！";
+t.classList.add("show");
+setTimeout(function(){ t.classList.remove("show");}, 2200);
+}
+function askConfirm(text, cb){
+document.getElementById("confirmText").textContent = text;
+confirmCb = cb;
+document.getElementById("confirmModal").classList.add("open");
+}
+document.getElementById("confirmOkBtn").addEventListener("click", function(){
+document.getElementById("confirmModal").classList.remove("open");
+if(confirmCb){ var cb = confirmCb; confirmCb = null; cb();}
+});
+document.getElementById("confirmCancelBtn").addEventListener("click", function(){
+document.getElementById("confirmModal").classList.remove("open");
+confirmCb = null;
+});
+
+/* ---------- 目標ボード ---------- */
+function renderGoals(){
+var b = document.getElementById("goalBigView");
+var m = document.getElementById("goalMonthlyView");
+b.textContent = data.goals.big || "";
+b.className = "val" + (data.goals.big? "": " empty");
+if(!data.goals.big) b.textContent = "まだ決まっていないよ。「なおす」から書いてみよう！";
+m.textContent = data.goals.monthly || "";
+m.className = "val" + (data.goals.monthly? "": " empty");
+if(!data.goals.monthly) m.textContent = "まだ決まっていないよ。「なおす」から書いてみよう！";
+}
+document.getElementById("goalEditBtn").addEventListener("click", function(){
+document.getElementById("goalBigInput").value = data.goals.big || "";
+document.getElementById("goalMonthlyInput").value = data.goals.monthly || "";
+document.getElementById("goalModal").classList.add("open");
+});
+document.getElementById("goalCancelBtn").addEventListener("click", function(){
+document.getElementById("goalModal").classList.remove("open");
+});
+document.getElementById("goalSaveBtn").addEventListener("click", function(){
+data.goals.big = document.getElementById("goalBigInput").value.trim();
+data.goals.monthly = document.getElementById("goalMonthlyInput").value.trim();
+save(); renderGoals();
+document.getElementById("goalModal").classList.remove("open");
+toast("✅ 目標をのこしたよ！");
+});
+
+/* ---------- ホーム画面案内 ---------- */
+document.getElementById("homeGuideBtn").addEventListener("click", function(){
+document.getElementById("homeModal").classList.add("open");
+});
+document.getElementById("homeCloseBtn").addEventListener("click", function(){
+document.getElementById("homeModal").classList.remove("open");
+});
+
+/* ---------- つぎにやること＆確認カード ---------- */
+function latestRecord(){
+if(!data.records.length) return null;
+return data.records[data.records.length-1];
+}
+function renderNextAndCheck(){
+var latest = latestRecord();
+var card = document.getElementById("nextCard");
+var check = document.getElementById("checkCard");
+if(latest && latest.next){
+card.style.display = "block";
+document.getElementById("nextCardBody").textContent = latest.next;
+document.getElementById("nextCardDate").textContent = fmtDate(latest.date) + "に きめたこと";
+} else {
+card.style.display = "none";
+}
+pendingCheckRecordId = null;
+if(latest && latest.next &&!latest.checkResult){
+pendingCheckRecordId = latest.id;
+check.style.display = "block";
+document.getElementById("checkTarget").textContent = latest.next;
+document.getElementById("checkDone").style.display = "none";
+var btns = check.querySelectorAll("[data-check]");
+for(var i=0;i<btns.length;i++){ btns[i].className = ""; btns[i].disabled = false;}
+} else {
+check.style.display = "none";
+}
+}
+var checkBtns = document.querySelectorAll("#checkCard [data-check]");
+for(var ci=0; ci<checkBtns.length; ci++){
+checkBtns[ci].addEventListener("click", function(){
+if(!pendingCheckRecordId) return;
+var val = this.getAttribute("data-check");
+for(var i=0;i<data.records.length;i++){
+if(data.records[i].id === pendingCheckRecordId){ data.records[i].checkResult = val;}
+}
+save();
+var btns = document.querySelectorAll("#checkCard [data-check]");
+for(var j=0;j<btns.length;j++){
+btns[j].disabled = true;
+btns[j].className = "";
+if(btns[j].getAttribute("data-check") === val){
+btns[j].className = val==="できた"? "sel-good": (val==="おしい"? "sel-close": "sel-no");
+}
+}
+var done = document.getElementById("checkDone");
+done.style.display = "block";
+done.textContent = "「" + val + "」を前のノートに のこしたよ。よく ふりかえれたね！";
+pendingCheckRecordId = null;
+toast();
+});
+}
+
+/* ---------- 練習／試合トグル ---------- */
+function setType(t){
+currentType = t;
+document.getElementById("togglePractice").className = t==="practice"? "on-practice": "";
+document.getElementById("toggleMatch").className = t==="match"? "on-match": "";
+document.getElementById("secPractice").style.display = t==="practice"? "block": "none";
+document.getElementById("secMatch").style.display = t==="match"? "block": "none";
+}
+document.getElementById("togglePractice").addEventListener("click", function(){ setType("practice");});
+document.getElementById("toggleMatch").addEventListener("click", function(){ setType("match");});
+
+/* ---------- 練習セット ---------- */
+function addPracticeSet(menu, aim){
+var wrap = document.getElementById("practiceList");
+var idx = wrap.children.length + 1;
+var div = document.createElement("div");
+div.className = "practice-set";
+div.innerHTML =
+'<div class="ps-head"><b>練習 ' + idx + '</b><button type="button" class="del-btn">けす</button></div>' +
+'<label>やった練習</label>' +
+'<input type="text" class="p-menu" placeholder="れい：1対1、パス練習、シュート練習">' +
+'<label>その練習のねらい</label>' +
+'<input type="text" class="p-aim" placeholder="れい：相手を見てからドリブルする">';
+div.querySelector(".p-menu").value = menu || "";
+div.querySelector(".p-aim").value = aim || "";
+div.querySelector(".del-btn").addEventListener("click", function(){
+div.parentNode.removeChild(div);
+renumberPractice();
+});
+wrap.appendChild(div);
+}
+function renumberPractice(){
+var sets = document.querySelectorAll("#practiceList .practice-set");
+for(var i=0;i<sets.length;i++){
+sets[i].querySelector(".ps-head b").textContent = "練習 " + (i+1);
+}
+}
+document.getElementById("addPracticeBtn").addEventListener("click", function(){ addPracticeSet("", "");});
+
+/* ---------- 保存 ---------- */
+document.getElementById("saveBtn").addEventListener("click", function(){
+var good = document.getElementById("goodInput").value.trim();
+var bad = document.getElementById("badInput").value.trim();
+var next = document.getElementById("nextInput").value.trim();
+var warn = document.getElementById("warnBox");
+var missing = [];
+if(!good) missing.push("2「出来た事」");
+if(!bad) missing.push("3「出来なかった事」");
+if(!next) missing.push("4「次の練習までにやる事」");
+if(missing.length){
+warn.style.display = "block";
+warn.textContent = "あと少し！ " + missing.join(" と ") + " を書いてから のこそう。思い出せないときは、コーチや家の人に きいてみよう。";
+warn.scrollIntoView({behavior:"smooth", block:"center"});
+return;
+}
+warn.style.display = "none";
+var rec = {
+id: uid(),
+date: document.getElementById("dateInput").value || todayStr(),
+type: currentType,
+good: good, bad: bad, next: next,
+checkResult: null
+};
+if(currentType === "practice"){
+rec.practices = [];
+var sets = document.querySelectorAll("#practiceList .practice-set");
+for(var i=0;i<sets.length;i++){
+var menu = sets[i].querySelector(".p-menu").value.trim();
+var aim = sets[i].querySelector(".p-aim").value.trim();
+if(menu || aim) rec.practices.push({menu: menu, aim: aim});
+}
+} else {
+rec.opponent = document.getElementById("opponentInput").value.trim();
+var sf = document.getElementById("scoreFor").value;
+var sa = document.getElementById("scoreAgainst").value;
+rec.scoreFor = sf === ""? null: parseInt(sf, 10);
+rec.scoreAgainst = sa === ""? null: parseInt(sa, 10);
+rec.matchMemo = document.getElementById("matchMemo").value.trim();
+}
+data.records.push(rec);
+save();
+lastSavedId = rec.id;
+toast("✅ できました！");
+document.getElementById("afterSave").style.display = "block";
+document.getElementById("afterSave").scrollIntoView({behavior:"smooth", block:"center"});
+renderNextAndCheck();
+renderHistory();
+/* 入力欄を空っぽにして、次のノートの準備 */
+document.getElementById("goodInput").value = "";
+document.getElementById("badInput").value = "";
+document.getElementById("nextInput").value = "";
+document.getElementById("opponentInput").value = "";
+document.getElementById("scoreFor").value = "";
+document.getElementById("scoreAgainst").value = "";
+document.getElementById("matchMemo").value = "";
+document.getElementById("practiceList").innerHTML = "";
+addPracticeSet("", "");
+document.getElementById("dateInput").value = todayStr();
+});
+document.getElementById("goHistoryBtn").addEventListener("click", function(){ switchView("history");});
+document.getElementById("lineAfterSave").addEventListener("click", function(){
+var rec = findRecord(lastSavedId);
+if(rec) shareLine(rec);
+});
+
+/* ---------- LINE共有・復元データ ---------- */
+function encodeAll(){
+var json = JSON.stringify(data);
+return btoa(unescape(encodeURIComponent(json)));
+}
+function decodeAll(b64){
+return JSON.parse(decodeURIComponent(escape(atob(b64.replace(/\s+/g, "")))));
+}
+function recordToText(rec){
+var lines = [];
+lines.push("⚽ サッカーノート（" + fmtDate(rec.date) + "）");
+if(rec.type === "practice"){
+lines.push("");
+if(rec.practices && rec.practices.length){
+for(var i=0;i<rec.practices.length;i++){
+var p = rec.practices[i];
+lines.push("・やった練習：" + (p.menu || "―"));
+if(p.aim) lines.push("　ねらい：" + p.aim);
+}
+}
+} else {
+lines.push("");
+if(rec.opponent) lines.push("あいて：" + rec.opponent);
+if(rec.scoreFor!== null && rec.scoreFor!== undefined && rec.scoreAgainst!== null && rec.scoreAgainst!== undefined){
+lines.push("スコア：" + rec.scoreFor + " - " + rec.scoreAgainst);
+}
+if(rec.matchMemo) lines.push("試合のふりかえり：" + rec.matchMemo);
+}
+lines.push("");
+lines.push("👍 出来た事：" + rec.good);
+lines.push("💪 出来なかった事：" + rec.bad);
+lines.push("🔥 次の練習までにやる事：" + rec.next);
+if(rec.checkResult) lines.push("（まえに きめたことの結果：" + rec.checkResult + "）");
+lines.push("");
+lines.push("");
+lines.push(encodeAll());
+lines.push("");
+return lines.join("\n");
+}
+function shareLine(rec){
+var text = recordToText(rec);
+var url = "https://line.me/R/msg/text/?" + encodeURIComponent(text);
+window.open(url, "_blank");
+}
+function copyText(text, doneMsg){
+function fallback(){
+var ta = document.createElement("textarea");
+ta.value = text;
+ta.style.position = "fixed"; ta.style.opacity = "0";
+document.body.appendChild(ta);
+ta.select();
+try{ document.execCommand("copy"); toast(doneMsg);}catch(e){ toast("コピーできなかった…");}
+document.body.removeChild(ta);
+}
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(function(){ toast(doneMsg);}, fallback);
+} else { fallback();}
+}
+function findRecord(id){
+for(var i=0;i<data.records.length;i++){ if(data.records[i].id === id) return data.records[i];}
+return null;
+}
+
+/* ---------- 履歴 ---------- */
+/* 自分だけのきろく（書く画面・履歴画面の両方に表示） */
+function renderPersonalInto(pl){
+if(!pl) return;
+if(!data.personal.length){
+pl.innerHTML = '<p class="empty-note">まだ無いよ。下の欄から つけてみよう。</p>';
+return;
+}
+var html = "";
+for(var i=0;i<data.personal.length;i++){
+var p = data.personal[i];
+html += '<div class="personal-row"><div><div class="pn">' + esc(p.name) + '</div><div class="pv">' + esc(p.value) + '</div></div>' +
+'<button type="button" class="del-btn" data-pdel="' + esc(p.id) + '">けす</button></div>';
+}
+pl.innerHTML = html;
+var dels = pl.querySelectorAll("[data-pdel]");
+for(var d=0; d<dels.length; d++){
+dels[d].addEventListener("click", function(){
+var id = this.getAttribute("data-pdel");
+askConfirm("この「自分だけのきろく」を けしますか？", function(){
+var nm = null;
+for(var k=0;k<data.personal.length;k++){ if(data.personal[k].id === id) nm = data.personal[k].name;}
+data.personal = data.personal.filter(function(x){ return x.id!== id;});
+if(nm) removeBest(nm);
+save(); renderHistory(); toast("けしたよ");
+});
+});
+}
+}
+function renderPersonal(){
+renderPersonalInto(document.getElementById("personalList"));
+renderPersonalInto(document.getElementById("personalListW"));
+}
+/* 今までの最高記録 */
+function isTimeRecord(name, value){
+var s = String(name || "") + " " + String(value || "");
+return s.indexOf("秒") >= 0 || s.indexOf("タイム") >= 0;
+}
+function updateBest(name, value){
+var n = parseNum(value);
+if(n === null) return;
+if(!Array.isArray(data.best)) data.best = [];
+for(var i=0;i<data.best.length;i++){
+if(data.best[i].name === name){
+var cur = parseNum(data.best[i].value);
+if(cur === null){ data.best[i].value = value; return;}
+var lower = isTimeRecord(name, value) || isTimeRecord(name, data.best[i].value);
+if((lower && n < cur) || (!lower && n > cur)) data.best[i].value = value;
+return;
+}
+}
+data.best.push({name: name, value: value});
+}
+function removeBest(name){
+if(Array.isArray(data.best)) data.best = data.best.filter(function(x){ return x.name !== name;});
+}
+function renderBestInto(el){
+if(!el) return;
+var best = Array.isArray(data.best)? data.best: [];
+if(!best.length){
+el.innerHTML = '<p class="empty-note">まだ無いよ。数字の入った記録をつけると、ここに最高記録が出るよ。</p>';
+return;
+}
+var html = "";
+for(var i=0;i<best.length;i++){
+html += '<div class="best-row"><div class="pn">' + esc(best[i].name) + '</div><div class="pv">' + esc(best[i].value) + '</div></div>';
+}
+el.innerHTML = html;
+}
+function renderBest(){
+renderBestInto(document.getElementById("bestList"));
+renderBestInto(document.getElementById("bestListW"));
+}
+function renderHistory(){
+renderPersonal();
+renderBest();
+/* 記録一覧（新しい順） */
+document.getElementById("recCount").textContent = "これまでのノート：" + data.records.length + "件";
+var rl = document.getElementById("recList");
+if(!data.records.length){
+rl.innerHTML = '<p class="empty-note">まだノートが無いよ。「ノートを書く」から 最初の1件を書いてみよう！</p>';
+return;
+}
+var sorted = data.records.slice().sort(function(a,b){
+if(a.date!== b.date) return a.date < b.date? 1: -1;
+return data.records.indexOf(b) - data.records.indexOf(a);
+});
+var out = "";
+for(var r=0;r<sorted.length;r++){
+var rec = sorted[r];
+var sub = rec.type === "practice"
+? ((rec.practices && rec.practices[0] && rec.practices[0].menu) || "練習")
+: ((rec.opponent || "試合") + (rec.scoreFor!==null && rec.scoreFor!==undefined? "　" + rec.scoreFor + "-" + rec.scoreAgainst: ""));
+out += '<div class="rec" data-rec="' + esc(rec.id) + '">' +
+'<button type="button" class="rec-head">' +
+'<span class="badge ' + rec.type + '">' + (rec.type==="practice"? "練習": "試合") + '</span>' +
+'<span class="rh-main"><span class="rh-date">' + esc(fmtDate(rec.date)) + '</span><br><span class="rh-sub">' + esc(sub) + '</span></span>' +
+'<span class="chev">▼</span>' +
+'</button>' +
+'<div class="rec-body">' + recDetailHtml(rec) +
+'<div class="rec-actions">' +
+'<button type="button" class="line-btn" data-act="line">💬 LINEで送る</button>' +
+'<button type="button" class="sub-btn" data-act="copy">コピー</button>' +
+'<button type="button" class="sub-btn" data-act="del" style="color:#dc2626;border-color:#fca5a5">けす</button>' +
+'</div>' +
+'</div></div>';
+}
+rl.innerHTML = out;
+var heads = rl.querySelectorAll(".rec-head");
+for(var h=0; h<heads.length; h++){
+heads[h].addEventListener("click", function(){
+var box = this.parentNode;
+var open = box.className.indexOf("open") >= 0;
+box.className = open? "rec": "rec open";
+box.querySelector(".rec-body").className = open? "rec-body": "rec-body show";
+box.querySelector(".chev").textContent = open? "▼": "▲";
+});
+}
+var acts = rl.querySelectorAll("[data-act]");
+for(var a=0; a<acts.length; a++){
+acts[a].addEventListener("click", function(){
+var box = this;
+while(box &&!(box.getAttribute && box.getAttribute("data-rec"))){ box = box.parentNode;}
+var rec2 = findRecord(box.getAttribute("data-rec"));
+if(!rec2) return;
+var act = this.getAttribute("data-act");
+if(act === "line"){ shareLine(rec2);}
+else if(act === "copy"){ copyText(recordToText(rec2), "📋 コピーしたよ！");}
+else if(act === "del"){
+askConfirm(fmtDate(rec2.date) + "のノートを けしますか？ もどせないよ。", function(){
+data.records = data.records.filter(function(x){ return x.id!== rec2.id;});
+save(); renderHistory(); renderNextAndCheck(); toast("けしたよ");
+});
+}
+});
+}
+}
+function recDetailHtml(rec){
+var h = "";
+if(rec.type === "practice"){
+if(rec.practices && rec.practices.length){
+h += "<h4>やった練習と ねらい</h4>";
+for(var i=0;i<rec.practices.length;i++){
+var p = rec.practices[i];
+h += '<div class="rb-text">・' + esc(p.menu || "―") + (p.aim? "\n　ねらい：" + esc(p.aim): "") + "</div>";
+}
+}
+} else {
+h += "<h4>試合</h4>";
+var line = "";
+if(rec.opponent) line += "あいて：" + esc(rec.opponent);
+if(rec.scoreFor!== null && rec.scoreFor!== undefined && rec.scoreAgainst!== null && rec.scoreAgainst!== undefined){
+line += (line? "　": "") + "スコア " + rec.scoreFor + " - " + rec.scoreAgainst;
+}
+h += '<div class="rb-text">' + (line || "―") + "</div>";
+if(rec.matchMemo){ h += "<h4>試合のふりかえり</h4><div class='rb-text'>" + esc(rec.matchMemo) + "</div>";}
+}
+h += "<h4>👍 出来た事</h4><div class='rb-text'>" + esc(rec.good) + "</div>";
+h += "<h4>💪 出来なかった事</h4><div class='rb-text'>" + esc(rec.bad) + "</div>";
+h += "<h4>🔥 次の練習までにやる事</h4><div class='rb-text'>" + esc(rec.next) + "</div>";
+if(rec.checkResult){
+h += "<h4>まえに きめたことの結果</h4><span class='check-result'>" + esc(rec.checkResult) + "</span>";
+}
+return h;
+}
+
+/* 自分だけのきろく：追加（書く画面・履歴画面 共通） */
+function addPersonal(nameEl, valueEl){
+var name = nameEl.value.trim();
+var value = valueEl.value.trim();
+if(!name ||!value){ toast("名前と記録の 両方を書いてね"); return;}
+var found = null;
+for(var i=0;i<data.personal.length;i++){ if(data.personal[i].name === name) found = data.personal[i];}
+if(found){ found.value = value;}
+else { data.personal.push({id: uid(), name: name, value: value});}
+updateBest(name, value);
+save(); renderHistory();
+nameEl.value = "";
+valueEl.value = "";
+toast("✅ きろくをのこしたよ！");
+}
+document.getElementById("personalAddBtn").addEventListener("click", function(){
+addPersonal(document.getElementById("personalName"), document.getElementById("personalValue"));
+});
+document.getElementById("personalAddBtnW").addEventListener("click", function(){
+addPersonal(document.getElementById("personalNameW"), document.getElementById("personalValueW"));
+});
+
+/* ---------- データをまもる ---------- */
+document.getElementById("dlBtn").addEventListener("click", function(){
+var blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+var a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = "soccer-note-backup-" + todayStr() + ".json";
+document.body.appendChild(a); a.click();
+setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove();}, 400);
+toast("ファイルを保存したよ");
+});
+document.getElementById("ulBtn").addEventListener("click", function(){
+document.getElementById("fileInput").click();
+});
+document.getElementById("fileInput").addEventListener("change", function(){
+var f = this.files && this.files[0];
+if(!f) return;
+var reader = new FileReader();
+reader.onload = function(){
+try{
+var d = JSON.parse(String(reader.result));
+applyRestore(d);
+}catch(e){ toast("ファイルが読めなかった…");}
+};
+reader.readAsText(f);
+this.value = "";
+});
+document.getElementById("copyRestoreBtn").addEventListener("click", function(){
+var text = "⚽ サッカーノートの ふくげん用テキスト\n\n\n" + encodeAll() + "\n";
+copyText(text, "📋 ふくげん用テキストをコピーしたよ！");
+});
+document.getElementById("openRestoreBtn").addEventListener("click", function(){
+var area = document.getElementById("restoreArea");
+area.style.display = area.style.display === "none"? "block": "none";
+});
+document.getElementById("doRestoreBtn").addEventListener("click", function(){
+var text = document.getElementById("restoreText").value;
+var m = text.match(/([\s\S]*?)/);
+if(!m){ toast("ふくげん用データが見つからなかった…"); return;}
+try{
+var d = decodeAll(m[1]);
+applyRestore(d);
+}catch(e){ toast("ふくげんできなかった… 文が全部 入っているか確かめてね");}
+});
+function applyRestore(d){
+if(!d || typeof d!== "object" ||!Array.isArray(d.records)){ toast("データの形がちがうみたい…"); return;}
+askConfirm("今のデータを、もどすデータで 上書きしますか？ 今のノートは消えてしまいます。", function(){
+data = {
+goals: d.goals || {big:"",monthly:""},
+records: d.records,
+personal: Array.isArray(d.personal)? d.personal: [],
+best: Array.isArray(d.best)? d.best: buildBest(Array.isArray(d.personal)? d.personal: [])
+};
+save();
+renderGoals(); renderNextAndCheck(); renderHistory();
+toast("✅ ふくげんできたよ！");
+});
+}
+
+/* ---------- 印刷 ---------- */
+function buildPrint(){
+var pa = document.getElementById("printArea");
+var h = "<h1>⚽ サッカーノート</h1>";
+h += '<div class="p-sub">いんさつ日：' + fmtDate(todayStr()) + "</div>";
+h += "<h2>ぼくの目標ボード</h2>";
+h += '<div class="p-goal"><div class="pl">卒業するまでの大きな目標</div><div class="pv2">' + esc(data.goals.big || "（まだ決まっていない）") + "</div></div>";
+h += '<div class="p-goal"><div class="pl">今月の目標</div><div class="pv2">' + esc(data.goals.monthly || "（まだ決まっていない）") + "</div></div>";
+if(data.personal.length){
+h += "<h2>自分だけのきろく</h2><div class='p-personal'>";
+for(var i=0;i<data.personal.length;i++){
+h += "・" + esc(data.personal[i].name) + "：" + esc(data.personal[i].value) + "<br>";
+}
+h += "</div>";
+}
+h += "<h2>これまでのノート（古い順）</h2>";
+var sorted = data.records.slice().sort(function(a,b){
+if(a.date!== b.date) return a.date < b.date? -1: 1;
+return data.records.indexOf(a) - data.records.indexOf(b);
+});
+if(!sorted.length){ h += "<p>まだノートがありません。</p>";}
+for(var r=0;r<sorted.length;r++){
+var rec = sorted[r];
+h += '<div class="p-rec"><div class="ph">' + esc(fmtDate(rec.date)) + "　" + (rec.type==="practice"? "🏃 練習": "⚔️ 試合") + "</div>";
+if(rec.type === "practice"){
+if(rec.practices && rec.practices.length){
+h += "<h4>やった練習と「ねらい」</h4>";
+for(var p=0;p<rec.practices.length;p++){
+h += '<div class="pt">・' + esc(rec.practices[p].menu || "―") + (rec.practices[p].aim? "\n　ねらい：" + esc(rec.practices[p].aim): "") + "</div>";
+}
+}
+} else {
+var line = "";
+if(rec.opponent) line += "あいて：" + esc(rec.opponent);
+if(rec.scoreFor!== null && rec.scoreFor!== undefined && rec.scoreAgainst!== null && rec.scoreAgainst!== undefined){
+line += (line? "　": "") + "スコア " + rec.scoreFor + " - " + rec.scoreAgainst;
+}
+if(line) h += '<div class="pt">' + line + "</div>";
+if(rec.matchMemo) h += "<h4>試合のふりかえり</h4><div class='pt'>" + esc(rec.matchMemo) + "</div>";
+}
+h += "<h4>👍 出来た事（うまくいったプレー）</h4><div class='pt'>" + esc(rec.good) + "</div>";
+h += "<h4>💪 出来なかった事（つぎの課題）</h4><div class='pt'>" + esc(rec.bad) + "</div>";
+h += "<h4>🔥 次の練習までにやる事</h4><div class='pt'>" + esc(rec.next) + "</div>";
+if(rec.checkResult) h += "<h4>まえに きめたことの結果</h4><div class='pt'>" + esc(rec.checkResult) + "</div>";
+h += "</div>";
+}
+pa.innerHTML = h;
+}
+document.getElementById("printBtn").addEventListener("click", function(){
+buildPrint();
+window.print();
+});
+window.addEventListener("beforeprint", buildPrint);
+
+/* ---------- タブ切り替え ---------- */
+function switchView(which){
+document.getElementById("viewWrite").className = "view" + (which==="write"? " active": "");
+document.getElementById("viewHistory").className = "view" + (which==="history"? " active": "");
+document.getElementById("tabWrite").className = which==="write"? "on": "";
+document.getElementById("tabHistory").className = which==="history"? "on": "";
+window.scrollTo(0, 0);
+if(which==="history") renderHistory();
+}
+document.getElementById("tabWrite").addEventListener("click", function(){ switchView("write");});
+document.getElementById("tabHistory").addEventListener("click", function(){ switchView("history");});
+
+/* ---------- 初期化 ---------- */
+document.getElementById("dateInput").value = todayStr();
+addPracticeSet("", "");
+renderGoals();
+renderNextAndCheck();
+renderHistory();
+})();
+</script>
+</body>
+</html>
