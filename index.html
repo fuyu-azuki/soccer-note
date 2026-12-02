@@ -970,12 +970,18 @@ area.style.display = area.style.display === "none"? "block": "none";
 });
 document.getElementById("doRestoreBtn").addEventListener("click", function(){
 var text = document.getElementById("restoreText").value;
-var m = text.match(/([\s\S]*?)/);
-if(!m){ toast("ふくげん用データが見つからなかった…"); return;}
+var compact = text.replace(/\s+/g, "");
+var cands = compact.match(/[A-Za-z0-9+/=]{20,}/g);
+if(!cands){ toast("ふくげん用データが見つからなかった…"); return;}
+cands.sort(function(a,b){ return b.length - a.length; });
+var done = false;
+for(var i=0;i<cands.length && !done;i++){
 try{
-var d = decodeAll(m[1]);
-applyRestore(d);
-}catch(e){ toast("ふくげんできなかった… 文が全部 入っているか確かめてね");}
+var d = decodeAll(cands[i]);
+if(d && typeof d === "object" && Array.isArray(d.records)){ applyRestore(d); done = true; }
+}catch(e){}
+}
+if(!done){ toast("ふくげんできなかった… 文が全部 入っているか確かめてね"); }
 });
 function applyRestore(d){
 if(!d || typeof d!== "object" ||!Array.isArray(d.records)){ toast("データの形がちがうみたい…"); return;}
