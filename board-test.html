@@ -68,6 +68,9 @@
 </div>
 
 <div class="bar">
+  <button id="playBtn" class="active" type="button" style="font-size:17px">▶ うごかしてみる</button>
+</div>
+<div class="bar">
   <button id="modeMoveBtn" class="active" type="button">✋ コマを うごかす</button>
   <button id="modeArrowBtn" type="button">➡ やじるしを かく</button>
 </div>
@@ -117,6 +120,7 @@ function place(p){
 }
 function attachPiece(p){
   p.el.addEventListener("pointerdown", function(e){
+    if(playing) return;
     if(mode !== "move") return; // 矢印モードではピッチ側で処理
     e.preventDefault();
     p.el.setPointerCapture(e.pointerId);
@@ -177,6 +181,7 @@ function distToSeg(px, py, a){
   return Math.hypot(px - cx, py - cy);
 }
 pitch.addEventListener("pointerdown", function(e){
+  if(playing) return;
   if(mode !== "arrow") return;
   e.preventDefault();
   pitch.setPointerCapture(e.pointerId);
@@ -188,6 +193,7 @@ pitch.addEventListener("pointerdown", function(e){
     if(e.clientX >= pr.left && e.clientX <= pr.right && e.clientY >= pr.top && e.clientY <= pr.bottom) targetPiece = p;
   });
   if(targetPiece){ start.x = targetPiece.x; start.y = targetPiece.y; }
+  var startPid = targetPiece ? pieces.indexOf(targetPiece) : -1;
   var startType = (targetPiece && targetPiece.cls === "ball") ? "ball" : "person";
   var cur = { x:start.x, y:start.y };
   var drawing = true;
@@ -214,13 +220,50 @@ pitch.addEventListener("pointerdown", function(e){
       });
       if(best >= 0) arrows.splice(best, 1);
     } else {
-      arrows.push({ x1:start.x, y1:start.y, x2:q.x, y2:q.y, t:startType });
+      arrows.push({ x1:start.x, y1:start.y, x2:q.x, y2:q.y, t:startType, pid:startPid });
     }
     drawArrows(null);
   }
   pitch.addEventListener("pointermove", move);
   pitch.addEventListener("pointerup", up);
   pitch.addEventListener("pointercancel", up);
+});
+
+/* ---------- 再生（矢印どおりに動かす） ---------- */
+var playing = false;
+document.getElementById("playBtn").addEventListener("click", function(){
+  if(playing) return;
+  var moves = [];
+  pieces.forEach(function(p, i){
+    for(var j = 0; j < arrows.length; j++){
+      if(arrows[j].pid === i){
+        moves.push({ p:p, a:arrows[j], sx:p.x, sy:p.y, dx:arrows[j].x2 - arrows[j].x1, dy:arrows[j].y2 - arrows[j].y1 });
+        break;
+      }
+    }
+  });
+  if(!moves.length) return;
+  playing = true;
+  var dur = 1600, t0 = null;
+  function frame(ts){
+    if(!t0) t0 = ts;
+    var k = Math.min(1, (ts - t0) / dur);
+    var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    moves.forEach(function(m){
+      m.p.x = Math.min(0.97, Math.max(0.03, m.sx + m.dx * e));
+      m.p.y = Math.min(0.97, Math.max(0.03, m.sy + m.dy * e));
+      place(m.p);
+    });
+    if(k < 1){ requestAnimationFrame(frame); }
+    else {
+      arrows = arrows.filter(function(a){
+        return !moves.some(function(m){ return m.a === a; });
+      });
+      drawArrows(null);
+      playing = false;
+    }
+  }
+  requestAnimationFrame(frame);
 });
 
 /* ---------- モード切替・ボタン ---------- */
