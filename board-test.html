@@ -75,7 +75,7 @@
   <button id="resetBtn" type="button">コマを はじめの位置に もどす</button>
   <button id="clearArrowsBtn" class="warn" type="button">やじるしを ぜんぶ けす</button>
 </div>
-<p class="note">これは テスト用の ページです。<br>やじるしモードでは、ピッチを ドラッグすると 矢印が かけます。<br>かいた矢印を タップすると、その矢印だけ けえます。</p>
+<p class="note">これは テスト用の ページです。<br>やじるしモードでは、ピッチを ドラッグすると 矢印が かけます。<br>かいた矢印を タップすると、その矢印だけ けえます。<br><span style="color:#ea580c;font-weight:bold">オレンジの矢印</span>＝人の うごき、<span style="color:#a16207;font-weight:bold">黄色い矢印</span>＝ボールの うごき（ボールから なぞると 黄色くなるよ）</p>
 
 <script>
 var pitch = document.getElementById("pitch");
@@ -104,7 +104,7 @@ function buildPieces(){
     el.className = "piece " + s.cls;
     el.textContent = s.label;
     pitch.appendChild(el);
-    var p = { el:el, x:s.x, y:s.y };
+    var p = { el:el, x:s.x, y:s.y, cls:s.cls };
     place(p);
     attachPiece(p);
     return p;
@@ -142,12 +142,14 @@ function attachPiece(p){
 }
 
 /* ---------- 矢印 ---------- */
-var ARROW_COLOR = "#f97316";
+var PERSON_COLOR = "#f97316"; // 人のうごき：オレンジ
+var BALL_COLOR = "#facc15";   // ボールのうごき：黄色
 function drawArrows(preview){
   var r = pitch.getBoundingClientRect();
   svg.setAttribute("viewBox", "0 0 " + r.width + " " + r.height);
   var html = "";
   function one(a, dash){
+    var color = a.t === "ball" ? BALL_COLOR : PERSON_COLOR;
     var x1 = a.x1 * r.width, y1 = a.y1 * r.height;
     var x2 = a.x2 * r.width, y2 = a.y2 * r.height;
     var ang = Math.atan2(y2 - y1, x2 - x1);
@@ -155,8 +157,8 @@ function drawArrows(preview){
     var bx = x2 - Math.cos(ang) * 4, by = y2 - Math.sin(ang) * 4;
     var p1x = bx - Math.cos(ang) * hl + Math.sin(ang) * hw, p1y = by - Math.sin(ang) * hl - Math.cos(ang) * hw;
     var p2x = bx - Math.cos(ang) * hl - Math.sin(ang) * hw, p2y = by - Math.sin(ang) * hl + Math.cos(ang) * hw;
-    return '<line x1="'+x1+'" y1="'+y1+'" x2="'+bx+'" y2="'+by+'" stroke="'+ARROW_COLOR+'" stroke-width="5" stroke-linecap="round" '+(dash?'stroke-dasharray="8 6" opacity="0.7"':'')+'/>'
-      + '<polygon points="'+x2+','+y2+' '+p1x+','+p1y+' '+p2x+','+p2y+'" fill="'+ARROW_COLOR+'" '+(dash?'opacity="0.7"':'')+'/>';
+    return '<line x1="'+x1+'" y1="'+y1+'" x2="'+bx+'" y2="'+by+'" stroke="'+color+'" stroke-width="5" stroke-linecap="round" '+(dash?'stroke-dasharray="8 6" opacity="0.7"':'')+'/>'
+      + '<polygon points="'+x2+','+y2+' '+p1x+','+p1y+' '+p2x+','+p2y+'" fill="'+color+'" '+(dash?'opacity="0.7"':'')+'/>';
   }
   arrows.forEach(function(a){ html += one(a, false); });
   if(preview) html += one(preview, true);
@@ -186,6 +188,7 @@ pitch.addEventListener("pointerdown", function(e){
     if(e.clientX >= pr.left && e.clientX <= pr.right && e.clientY >= pr.top && e.clientY <= pr.bottom) targetPiece = p;
   });
   if(targetPiece){ start.x = targetPiece.x; start.y = targetPiece.y; }
+  var startType = (targetPiece && targetPiece.cls === "ball") ? "ball" : "person";
   var cur = { x:start.x, y:start.y };
   var drawing = true;
   function move(ev){
@@ -193,7 +196,7 @@ pitch.addEventListener("pointerdown", function(e){
     var q = relPos(ev);
     cur = { x:q.x, y:q.y };
     var len = Math.hypot(cur.x - start.x, cur.y - start.y);
-    drawArrows(len > 0.03 ? { x1:start.x, y1:start.y, x2:cur.x, y2:cur.y } : null);
+    drawArrows(len > 0.03 ? { x1:start.x, y1:start.y, x2:cur.x, y2:cur.y, t:startType } : null);
   }
   function up(ev){
     drawing = false;
@@ -211,7 +214,7 @@ pitch.addEventListener("pointerdown", function(e){
       });
       if(best >= 0) arrows.splice(best, 1);
     } else {
-      arrows.push({ x1:start.x, y1:start.y, x2:q.x, y2:q.y });
+      arrows.push({ x1:start.x, y1:start.y, x2:q.x, y2:q.y, t:startType });
     }
     drawArrows(null);
   }
@@ -227,7 +230,7 @@ function setMode(m){
   document.getElementById("modeArrowBtn").classList.toggle("active", m === "arrow");
   hint.textContent = m === "move"
     ? "コマを ゆびで ドラッグして、すきな場所に おいてみよう"
-    : "ピッチを ドラッグすると 矢印が かけるよ（コマからでもOK）。矢印を タップすると けえるよ";
+    : "人から なぞると オレンジ（人のうごき）、ボールから なぞると 黄色（ボールのうごき）の矢印になるよ。矢印を タップすると けえるよ";
 }
 document.getElementById("modeMoveBtn").addEventListener("click", function(){ setMode("move"); });
 document.getElementById("modeArrowBtn").addEventListener("click", function(){ setMode("arrow"); });
