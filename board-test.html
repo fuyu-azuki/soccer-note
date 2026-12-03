@@ -8,7 +8,7 @@
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
   body { font-family:"Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif; background:#f0f7ee; color:#234; padding:12px; }
   h1 { font-size:20px; text-align:center; color:#166534; margin:4px 0 2px; }
-  .how { text-align:center; font-size:13px; color:#567; margin-bottom:10px; }
+  .how { text-align:center; font-size:13px; color:#567; margin-bottom:10px; min-height:18px; }
   #pitch {
     position:relative; width:100%; max-width:430px; margin:0 auto;
     aspect-ratio: 3 / 4;
@@ -29,6 +29,7 @@
   .boxB { position:absolute; left:50%; bottom:0; transform:translateX(-50%); width:56%; height:13%; border:2px solid rgba(255,255,255,.85); border-bottom:none; }
   .goalT { position:absolute; left:50%; top:0; transform:translateX(-50%); width:26%; height:5%; border:2px solid rgba(255,255,255,.9); border-top:none; background:rgba(255,255,255,.15); }
   .goalB { position:absolute; left:50%; bottom:0; transform:translateX(-50%); width:26%; height:5%; border:2px solid rgba(255,255,255,.9); border-bottom:none; background:rgba(255,255,255,.15); }
+  #arrows { position:absolute; inset:0; width:100%; height:100%; z-index:4; pointer-events:none; }
   .piece {
     position:absolute; width:46px; height:46px; margin:-23px 0 0 -23px;
     border-radius:50%; display:flex; align-items:center; justify-content:center;
@@ -47,31 +48,40 @@
   .bar { max-width:430px; margin:12px auto 0; display:flex; gap:8px; }
   .bar button {
     flex:1; padding:13px 8px; font-size:15px; font-weight:bold;
-    border:none; border-radius:10px; background:#166534; color:#fff;
+    border-radius:10px; background:#fff; color:#166534; border:2px solid #166534;
   }
-  .bar button.sub { background:#fff; color:#166534; border:2px solid #166534; }
+  .bar button.active { background:#166534; color:#fff; }
+  .bar button.warn { color:#b91c1c; border-color:#b91c1c; }
   .note { max-width:430px; margin:10px auto; font-size:12px; color:#678; text-align:center; line-height:1.6; }
 </style>
 </head>
 <body>
 <h1>⚽ ばめんボード（テスト）</h1>
-<p class="how">コマを ゆびで ドラッグして、すきな場所に おいてみよう</p>
+<p class="how" id="hint">コマを ゆびで ドラッグして、すきな場所に おいてみよう</p>
 
 <div id="pitch">
   <div class="line halfway"></div>
   <div class="circle"></div>
   <div class="boxT"></div><div class="goalT"></div>
   <div class="boxB"></div><div class="goalB"></div>
+  <svg id="arrows" xmlns="http://www.w3.org/2000/svg"></svg>
 </div>
 
 <div class="bar">
-  <button id="resetBtn" class="sub" type="button">はじめの位置に もどす</button>
+  <button id="modeMoveBtn" class="active" type="button">✋ コマを うごかす</button>
+  <button id="modeArrowBtn" type="button">➡ やじるしを かく</button>
 </div>
-<p class="note">これは テスト用の ページです。<br>「あの時、どこに いたか」を コマを置いて あらわせるか、ためしてみてね。</p>
+<div class="bar">
+  <button id="resetBtn" type="button">コマを はじめの位置に もどす</button>
+  <button id="clearArrowsBtn" class="warn" type="button">やじるしを ぜんぶ けす</button>
+</div>
+<p class="note">これは テスト用の ページです。<br>やじるしモードでは、ピッチを ドラッグすると 矢印が かけます。<br>かいた矢印を タップすると、その矢印だけ けえます。</p>
 
 <script>
 var pitch = document.getElementById("pitch");
-// x,y はピッチ内の割合（0〜1）
+var svg = document.getElementById("arrows");
+var hint = document.getElementById("hint");
+var mode = "move"; // "move" | "arrow"
 var START = [
   { cls:"me",   label:"じぶん", x:0.50, y:0.62 },
   { cls:"mate", label:"味", x:0.25, y:0.45 },
@@ -85,7 +95,9 @@ var START = [
   { cls:"ball", label:"⚽", x:0.56, y:0.58 }
 ];
 var pieces = [];
-function build(){
+var arrows = []; // {x1,y1,x2,y2} 割合座標
+
+function buildPieces(){
   pieces.forEach(function(p){ p.el.remove(); });
   pieces = START.map(function(s){
     var el = document.createElement("div");
@@ -94,7 +106,7 @@ function build(){
     pitch.appendChild(el);
     var p = { el:el, x:s.x, y:s.y };
     place(p);
-    attach(p);
+    attachPiece(p);
     return p;
   });
 }
@@ -103,8 +115,9 @@ function place(p){
   p.el.style.left = (p.x * r.width) + "px";
   p.el.style.top  = (p.y * r.height) + "px";
 }
-function attach(p){
+function attachPiece(p){
   p.el.addEventListener("pointerdown", function(e){
+    if(mode !== "move") return; // 矢印モードではピッチ側で処理
     e.preventDefault();
     p.el.setPointerCapture(e.pointerId);
     p.el.classList.add("drag");
@@ -127,9 +140,102 @@ function attach(p){
     p.el.addEventListener("pointercancel", up);
   });
 }
-document.getElementById("resetBtn").addEventListener("click", build);
-window.addEventListener("resize", function(){ pieces.forEach(place); });
-build();
+
+/* ---------- 矢印 ---------- */
+var ARROW_COLOR = "#f97316";
+function drawArrows(preview){
+  var r = pitch.getBoundingClientRect();
+  svg.setAttribute("viewBox", "0 0 " + r.width + " " + r.height);
+  var html = "";
+  function one(a, dash){
+    var x1 = a.x1 * r.width, y1 = a.y1 * r.height;
+    var x2 = a.x2 * r.width, y2 = a.y2 * r.height;
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    var hl = 14, hw = 6.5;
+    var bx = x2 - Math.cos(ang) * 4, by = y2 - Math.sin(ang) * 4;
+    var p1x = bx - Math.cos(ang) * hl + Math.sin(ang) * hw, p1y = by - Math.sin(ang) * hl - Math.cos(ang) * hw;
+    var p2x = bx - Math.cos(ang) * hl - Math.sin(ang) * hw, p2y = by - Math.sin(ang) * hl + Math.cos(ang) * hw;
+    return '<line x1="'+x1+'" y1="'+y1+'" x2="'+bx+'" y2="'+by+'" stroke="'+ARROW_COLOR+'" stroke-width="5" stroke-linecap="round" '+(dash?'stroke-dasharray="8 6" opacity="0.7"':'')+'/>'
+      + '<polygon points="'+x2+','+y2+' '+p1x+','+p1y+' '+p2x+','+p2y+'" fill="'+ARROW_COLOR+'" '+(dash?'opacity="0.7"':'')+'/>';
+  }
+  arrows.forEach(function(a){ html += one(a, false); });
+  if(preview) html += one(preview, true);
+  svg.innerHTML = html;
+}
+function relPos(e){
+  var r = pitch.getBoundingClientRect();
+  return { x:(e.clientX - r.left) / r.width, y:(e.clientY - r.top) / r.height, rect:r };
+}
+function distToSeg(px, py, a){
+  var dx = a.x2 - a.x1, dy = a.y2 - a.y1;
+  var len2 = dx*dx + dy*dy;
+  var t = len2 ? ((px - a.x1)*dx + (py - a.y1)*dy) / len2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  var cx = a.x1 + t*dx, cy = a.y1 + t*dy;
+  return Math.hypot(px - cx, py - cy);
+}
+pitch.addEventListener("pointerdown", function(e){
+  if(mode !== "arrow") return;
+  e.preventDefault();
+  pitch.setPointerCapture(e.pointerId);
+  var start = relPos(e);
+  // コマの上からなら、そのコマの中心を始点にする
+  var targetPiece = null;
+  pieces.forEach(function(p){
+    var pr = p.el.getBoundingClientRect();
+    if(e.clientX >= pr.left && e.clientX <= pr.right && e.clientY >= pr.top && e.clientY <= pr.bottom) targetPiece = p;
+  });
+  if(targetPiece){ start.x = targetPiece.x; start.y = targetPiece.y; }
+  var cur = { x:start.x, y:start.y };
+  var drawing = true;
+  function move(ev){
+    if(!drawing) return;
+    var q = relPos(ev);
+    cur = { x:q.x, y:q.y };
+    var len = Math.hypot(cur.x - start.x, cur.y - start.y);
+    drawArrows(len > 0.03 ? { x1:start.x, y1:start.y, x2:cur.x, y2:cur.y } : null);
+  }
+  function up(ev){
+    drawing = false;
+    pitch.removeEventListener("pointermove", move);
+    pitch.removeEventListener("pointerup", up);
+    pitch.removeEventListener("pointercancel", up);
+    var q = relPos(ev);
+    var len = Math.hypot(q.x - start.x, q.y - start.y);
+    if(len <= 0.03){
+      // タップ：近くの矢印を消す
+      var best = -1, bestD = 0.06;
+      arrows.forEach(function(a, i){
+        var d = distToSeg(q.x, q.y, a);
+        if(d < bestD){ bestD = d; best = i; }
+      });
+      if(best >= 0) arrows.splice(best, 1);
+    } else {
+      arrows.push({ x1:start.x, y1:start.y, x2:q.x, y2:q.y });
+    }
+    drawArrows(null);
+  }
+  pitch.addEventListener("pointermove", move);
+  pitch.addEventListener("pointerup", up);
+  pitch.addEventListener("pointercancel", up);
+});
+
+/* ---------- モード切替・ボタン ---------- */
+function setMode(m){
+  mode = m;
+  document.getElementById("modeMoveBtn").classList.toggle("active", m === "move");
+  document.getElementById("modeArrowBtn").classList.toggle("active", m === "arrow");
+  hint.textContent = m === "move"
+    ? "コマを ゆびで ドラッグして、すきな場所に おいてみよう"
+    : "ピッチを ドラッグすると 矢印が かけるよ（コマからでもOK）。矢印を タップすると けえるよ";
+}
+document.getElementById("modeMoveBtn").addEventListener("click", function(){ setMode("move"); });
+document.getElementById("modeArrowBtn").addEventListener("click", function(){ setMode("arrow"); });
+document.getElementById("resetBtn").addEventListener("click", buildPieces);
+document.getElementById("clearArrowsBtn").addEventListener("click", function(){ arrows = []; drawArrows(null); });
+window.addEventListener("resize", function(){ pieces.forEach(place); drawArrows(null); });
+buildPieces();
+drawArrows(null);
 </script>
 </body>
 </html>
