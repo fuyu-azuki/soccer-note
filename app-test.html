@@ -424,13 +424,17 @@ header.top,main,nav.tabs,.toast,.modal-bg{display:none!important}
 <button id="boModeArrowBtn" type="button">➡ やじるしを かく</button>
 </div>
 <div class="bo-bar">
+<button id="boAddAllyBtn" type="button">＋ 味方を ついか</button>
+<button id="boAddEnemyBtn" type="button">＋ 敵を ついか</button>
+</div>
+<div class="bo-bar">
 <button id="boAddConeBtn" type="button">🔺 コーンを おく</button>
 </div>
 <div class="bo-bar">
 <button id="boResetBtn" type="button">コマを はじめの位置に もどす</button>
 <button id="boClearArrowsBtn" class="danger" type="button">やじるしを ぜんぶ けす</button>
 </div>
-<p class="bo-note"><span class="lg-person">オレンジの矢印</span>＝人の うごき、<span class="lg-ball">黄色い矢印</span>＝ボールの うごき（ボールから なぞると 黄色くなるよ）。矢印は なぞった通りの線になります（ジグザグもOK）。コーンは ドラッグで うごかせて、タップすると けせます。</p>
+<p class="bo-note"><span class="lg-person">オレンジの矢印</span>＝人の うごき、<span class="lg-ball">黄色い矢印</span>＝ボールの うごき（ボールから なぞると 黄色くなるよ）。矢印は なぞった通りの線になります（ジグザグもOK）。味方・敵・コーンは ドラッグで うごかせて、タップすると けせます。</p>
 <div class="bo-bar">
 <button id="boardOkBtn" type="button" style="background:#16a34a;color:#fff;font-size:17px">✅ これでOK</button>
 <button id="boardCancelBtn" type="button">やめる</button>
@@ -1232,14 +1236,6 @@ var bMode = "move";
 var bPlaying = false;
 var B_DEFAULTS = [
 { cls:"me", label:"じぶん", x:0.50, y:0.60 },
-{ cls:"ally", label:"味", x:0.22, y:0.42 },
-{ cls:"ally", label:"味", x:0.78, y:0.42 },
-{ cls:"ally", label:"味", x:0.30, y:0.80 },
-{ cls:"ally", label:"味", x:0.70, y:0.80 },
-{ cls:"enemy", label:"敵", x:0.50, y:0.16 },
-{ cls:"enemy", label:"敵", x:0.24, y:0.28 },
-{ cls:"enemy", label:"敵", x:0.76, y:0.28 },
-{ cls:"enemy", label:"敵", x:0.50, y:0.38 },
 { cls:"ball", label:"⚽", x:0.56, y:0.56 }
 ];
 var B_PERSON = "#f97316", B_BALL = "#facc15";
@@ -1289,8 +1285,9 @@ function up(ev){
 p.el.removeEventListener("pointermove", mv);
 p.el.removeEventListener("pointerup", up);
 p.el.removeEventListener("pointercancel", up);
-if(p.cls === "cone" && Math.hypot(ev.clientX - downX, ev.clientY - downY) < 8){
-askConfirm("このコーンを けしますか？", function(){
+if((p.cls === "cone" || p.cls === "ally" || p.cls === "enemy") && Math.hypot(ev.clientX - downX, ev.clientY - downY) < 8){
+var what = p.cls === "cone"? "コーン": (p.cls === "ally"? "味方": "敵");
+askConfirm("この" + what + "を けしますか？", function(){
 bPieces = bPieces.filter(function(x){ return x !== p;});
 p.el.remove();
 bDrawArrows(null);
@@ -1458,19 +1455,27 @@ requestAnimationFrame(frame);
 document.getElementById("boardCancelBtn").addEventListener("click", function(){
 document.getElementById("boardOverlay").classList.remove("open");
 });
-document.getElementById("boAddConeBtn").addEventListener("click", function(){
-var cones = bPieces.filter(function(p){ return p.cls === "cone";});
-if(cones.length >= 10){ toast("コーンは 10こまでだよ"); return;}
-var spots = [[0.5,0.45],[0.32,0.45],[0.68,0.45],[0.5,0.28],[0.32,0.28],[0.68,0.28],[0.5,0.68],[0.32,0.68],[0.68,0.68],[0.5,0.85]];
-var spot = spots[cones.length % spots.length];
+function bAddPiece(cls, label, spots, max, maxMsg){
+var same = bPieces.filter(function(p){ return p.cls === cls;});
+if(same.length >= max){ toast(maxMsg); return;}
+var spot = spots[same.length % spots.length];
 var el = document.createElement("div");
-el.className = "piece cone";
-el.textContent = "";
+el.className = "piece " + cls;
+el.textContent = label;
 bPitch.appendChild(el);
-var p = { el: el, x: spot[0], y: spot[1], cls: "cone", id: bNextId++ };
+var p = { el: el, x: spot[0], y: spot[1], cls: cls, id: bNextId++ };
 bPieces.push(p);
 bPlace(p);
 bAttachDrag(p);
+}
+document.getElementById("boAddAllyBtn").addEventListener("click", function(){
+bAddPiece("ally", "味", [[0.3,0.55],[0.7,0.55],[0.2,0.75],[0.8,0.75],[0.5,0.78],[0.35,0.35],[0.65,0.35]], 7, "味方は 7人までだよ");
+});
+document.getElementById("boAddEnemyBtn").addEventListener("click", function(){
+bAddPiece("enemy", "敵", [[0.5,0.2],[0.3,0.3],[0.7,0.3],[0.2,0.15],[0.8,0.15],[0.4,0.42],[0.6,0.42],[0.5,0.08]], 8, "敵は 8人までだよ");
+});
+document.getElementById("boAddConeBtn").addEventListener("click", function(){
+bAddPiece("cone", "", [[0.5,0.45],[0.32,0.45],[0.68,0.45],[0.5,0.28],[0.32,0.28],[0.68,0.28],[0.5,0.68],[0.32,0.68],[0.68,0.68],[0.5,0.85]], 10, "コーンは 10こまでだよ");
 });
 document.getElementById("boardOkBtn").addEventListener("click", function(){
 var scene = {
