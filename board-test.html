@@ -154,19 +154,35 @@ function drawArrows(preview){
   var html = "";
   function one(a, dash){
     var color = a.t === "ball" ? BALL_COLOR : PERSON_COLOR;
-    var x1 = a.x1 * r.width, y1 = a.y1 * r.height;
-    var x2 = a.x2 * r.width, y2 = a.y2 * r.height;
-    var ang = Math.atan2(y2 - y1, x2 - x1);
+    var pts = a.pts;
+    if(!pts || pts.length < 2) return "";
+    var last = pts[pts.length - 1], prev = pts[pts.length - 2];
+    var ex = last.x * r.width, ey = last.y * r.height;
+    var ang = Math.atan2((last.y - prev.y) * r.height, (last.x - prev.x) * r.width);
     var hl = 14, hw = 6.5;
-    var bx = x2 - Math.cos(ang) * 4, by = y2 - Math.sin(ang) * 4;
+    var bx = ex - Math.cos(ang) * 4, by = ey - Math.sin(ang) * 4;
     var p1x = bx - Math.cos(ang) * hl + Math.sin(ang) * hw, p1y = by - Math.sin(ang) * hl - Math.cos(ang) * hw;
     var p2x = bx - Math.cos(ang) * hl - Math.sin(ang) * hw, p2y = by - Math.sin(ang) * hl + Math.cos(ang) * hw;
-    return '<line x1="'+x1+'" y1="'+y1+'" x2="'+bx+'" y2="'+by+'" stroke="'+color+'" stroke-width="5" stroke-linecap="round" '+(dash?'stroke-dasharray="8 6" opacity="0.7"':'')+'/>'
-      + '<polygon points="'+x2+','+y2+' '+p1x+','+p1y+' '+p2x+','+p2y+'" fill="'+color+'" '+(dash?'opacity="0.7"':'')+'/>';
+    var d = pts.map(function(p, i){ return (i ? "L" : "M") + (p.x * r.width).toFixed(1) + " " + (p.y * r.height).toFixed(1); }).join(" ");
+    return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" '+(dash?'stroke-dasharray="8 6" opacity="0.7"':'')+'/>'
+      + '<polygon points="'+ex+','+ey+' '+p1x+','+p1y+' '+p2x+','+p2y+'" fill="'+color+'" '+(dash?'opacity="0.7"':'')+'/>';
   }
   arrows.forEach(function(a){ html += one(a, false); });
   if(preview) html += one(preview, true);
   svg.innerHTML = html;
+}
+function arrowLength(a){
+  var L = 0;
+  for(var i = 1; i < a.pts.length; i++) L += Math.hypot(a.pts[i].x - a.pts[i-1].x, a.pts[i].y - a.pts[i-1].y);
+  return L;
+}
+function distToArrow(px, py, a){
+  var best = Infinity;
+  for(var i = 1; i < a.pts.length; i++){
+    var d = distToSeg(px, py, { x1:a.pts[i-1].x, y1:a.pts[i-1].y, x2:a.pts[i].x, y2:a.pts[i].y });
+    if(d < best) best = d;
+  }
+  return best;
 }
 function relPos(e){
   var r = pitch.getBoundingClientRect();
@@ -195,14 +211,14 @@ pitch.addEventListener("pointerdown", function(e){
   if(targetPiece){ start.x = targetPiece.x; start.y = targetPiece.y; }
   var startPid = targetPiece ? pieces.indexOf(targetPiece) : -1;
   var startType = (targetPiece && targetPiece.cls === "ball") ? "ball" : "person";
-  var cur = { x:start.x, y:start.y };
+  var path = [{ x:start.x, y:start.y }];
   var drawing = true;
   function move(ev){
     if(!drawing) return;
     var q = relPos(ev);
-    cur = { x:q.x, y:q.y };
-    var len = Math.hypot(cur.x - start.x, cur.y - start.y);
-    drawArrows(len > 0.03 ? { x1:start.x, y1:start.y, x2:cur.x, y2:cur.y, t:startType } : null);
+    var last = path[path.length - 1];
+    if(Math.hypot(q.x - last.x, q.y - last.y) > 0.02) path.push({ x:q.x, y:q.y });
+    drawArrows(path.length > 1 ? { pts:path, t:startType } : null);
   }
   function up(ev){
     drawing = false;
@@ -210,17 +226,18 @@ pitch.addEventListener("pointerdown", function(e){
     pitch.removeEventListener("pointerup", up);
     pitch.removeEventListener("pointercancel", up);
     var q = relPos(ev);
-    var len = Math.hypot(q.x - start.x, q.y - start.y);
-    if(len <= 0.03){
+    var last = path[path.length - 1];
+    if(Math.hypot(q.x - last.x, q.y - last.y) > 0.005) path.push({ x:q.x, y:q.y });
+    if(arrowLength({ pts:path }) <= 0.03){
       // タップ：近くの矢印を消す
       var best = -1, bestD = 0.06;
       arrows.forEach(function(a, i){
-        var d = distToSeg(q.x, q.y, a);
+        var d = distToArrow(q.x, q.y, a);
         if(d < bestD){ bestD = d; best = i; }
       });
       if(best >= 0) arrows.splice(best, 1);
     } else {
-      arrows.push({ x1:start.x, y1:start.y, x2:q.x, y2:q.y, t:startType, pid:startPid });
+      arrows.push({ pts:path, t:startType, pid:startPid });
     }
     drawArrows(null);
   }
@@ -237,24 +254,37 @@ document.getElementById("playBtn").addEventListener("click", function(){
   pieces.forEach(function(p, i){
     for(var j = 0; j < arrows.length; j++){
       if(arrows[j].pid === i){
-        moves.push({ p:p, a:arrows[j], sx:p.x, sy:p.y, dx:arrows[j].x2 - arrows[j].x1, dy:arrows[j].y2 - arrows[j].y1 });
+        var a = arrows[j];
+        var cum = [0];
+        for(var k = 1; k < a.pts.length; k++) cum.push(cum[k - 1] + Math.hypot(a.pts[k].x - a.pts[k - 1].x, a.pts[k].y - a.pts[k - 1].y));
+        moves.push({ p:p, a:a, cum:cum, total:cum[cum.length - 1] });
         break;
       }
     }
   });
   if(!moves.length) return;
   playing = true;
-  var dur = 1600, t0 = null;
+  var t0 = null;
   function frame(ts){
     if(!t0) t0 = ts;
-    var k = Math.min(1, (ts - t0) / dur);
-    var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    var elapsed = ts - t0;
+    var allDone = true;
     moves.forEach(function(m){
-      m.p.x = Math.min(0.97, Math.max(0.03, m.sx + m.dx * e));
-      m.p.y = Math.min(0.97, Math.max(0.03, m.sy + m.dy * e));
+      var dur = Math.min(2600, Math.max(1000, 700 + m.total * 2200));
+      var k = Math.min(1, elapsed / dur);
+      if(k < 1) allDone = false;
+      var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      var target = m.total * e;
+      var seg = 1;
+      while(seg < m.cum.length - 1 && m.cum[seg] < target) seg++;
+      var segLen = (m.cum[seg] - m.cum[seg - 1]) || 1;
+      var f = (target - m.cum[seg - 1]) / segLen;
+      var p0 = m.a.pts[seg - 1], p1 = m.a.pts[seg];
+      m.p.x = Math.min(0.97, Math.max(0.03, p0.x + (p1.x - p0.x) * f));
+      m.p.y = Math.min(0.97, Math.max(0.03, p0.y + (p1.y - p0.y) * f));
       place(m.p);
     });
-    if(k < 1){ requestAnimationFrame(frame); }
+    if(!allDone){ requestAnimationFrame(frame); }
     else {
       arrows = arrows.filter(function(a){
         return !moves.some(function(m){ return m.a === a; });
@@ -273,7 +303,7 @@ function setMode(m){
   document.getElementById("modeArrowBtn").classList.toggle("active", m === "arrow");
   hint.textContent = m === "move"
     ? "コマを ゆびで ドラッグして、すきな場所に おいてみよう"
-    : "人から なぞると オレンジ（人のうごき）、ボールから なぞると 黄色（ボールのうごき）の矢印になるよ。矢印を タップすると けえるよ";
+    : "なぞった通りの線になるよ（ジグザグもOK）。人からだと オレンジ（人のうごき）、ボールからだと 黄色（ボールのうごき）。矢印を タップすると けえるよ";
 }
 document.getElementById("modeMoveBtn").addEventListener("click", function(){ setMode("move"); });
 document.getElementById("modeArrowBtn").addEventListener("click", function(){ setMode("arrow"); });
