@@ -288,12 +288,6 @@ header.top,main,nav.tabs,.toast,.modal-bg{display:none!important}
 <div id="practiceList"></div>
 <button class="add-btn" id="addPracticeBtn" type="button">＋ 練習メニューをふやす</button>
 <div class="hint">💡 なんのための練習か分からなければ、コーチに きいてみよう！</div>
-<div class="board-box">
-<div class="board-box-head"><b>⚽ ばめんボード</b><span class="board-note">場面を えがいて 残せるよ</span></div>
-<div id="boardPreview"><p class="empty-note">まだボードは無いよ。下のボタンから えがいてみよう。</p></div>
-<button class="add-btn" id="boardOpenBtn" type="button" style="border-color:#0ea5e9;color:#0369a1">⚽ ボードをひらく</button>
-<button class="del-btn" id="boardClearBtn" type="button" style="display:none;margin-top:9px">ボードをけす</button>
-</div>
 </section>
 
 <!-- セクション1：試合 -->
@@ -674,13 +668,20 @@ div.innerHTML =
 '<label>やった練習</label>' +
 '<input type="text" class="p-menu" placeholder="れい：1対1、パス練習、シュート練習">' +
 '<label>その練習のねらい</label>' +
-'<input type="text" class="p-aim" placeholder="れい：相手を見てからドリブルする">';
+'<input type="text" class="p-aim" placeholder="れい：相手を見てからドリブルする">' +
+'<div class="board-box">' +
+'<div class="board-box-head"><b>⚽ ばめんボード</b><span class="board-note">この練習の場面を 残せるよ</span></div>' +
+'<div class="set-board-preview"><p class="empty-note">まだボードは無いよ。</p></div>' +
+'<button type="button" class="add-btn set-board-open" style="border-color:#0ea5e9;color:#0369a1;margin-top:6px">⚽ ボードをひらく</button>' +
+'<button type="button" class="del-btn set-board-clear" style="display:none;margin-top:8px">ボードをけす</button>' +
+'</div>';
 div.querySelector(".p-menu").value = menu || "";
 div.querySelector(".p-aim").value = aim || "";
 div.querySelector(".del-btn").addEventListener("click", function(){
 div.parentNode.removeChild(div);
 renumberPractice();
 });
+wireSetBoard(div);
 wrap.appendChild(div);
 }
 function renumberPractice(){
@@ -721,9 +722,13 @@ var sets = document.querySelectorAll("#practiceList .practice-set");
 for(var i=0;i<sets.length;i++){
 var menu = sets[i].querySelector(".p-menu").value.trim();
 var aim = sets[i].querySelector(".p-aim").value.trim();
-if(menu || aim) rec.practices.push({menu: menu, aim: aim});
+var bd = sets[i]._board || null;
+if(menu || aim || bd){
+var item = {menu: menu, aim: aim};
+if(bd) item.board = JSON.parse(JSON.stringify(bd));
+rec.practices.push(item);
 }
-if(formBoard) rec.board = JSON.parse(JSON.stringify(formBoard));
+}
 } else {
 rec.opponent = document.getElementById("opponentInput").value.trim();
 var sf = document.getElementById("scoreFor").value;
@@ -750,7 +755,6 @@ document.getElementById("scoreAgainst").value = "";
 document.getElementById("matchMemo").value = "";
 document.getElementById("practiceList").innerHTML = "";
 addPracticeSet("", "");
-formBoard = null; renderBoardPreview();
 document.getElementById("dateInput").value = todayStr();
 });
 document.getElementById("goHistoryBtn").addEventListener("click", function(){ switchView("history");});
@@ -967,6 +971,7 @@ h += "<h4>やった練習と ねらい</h4>";
 for(var i=0;i<rec.practices.length;i++){
 var p = rec.practices[i];
 h += '<div class="rb-text">・' + esc(p.menu || "―") + (p.aim? "\n　ねらい：" + esc(p.aim): "") + "</div>";
+if(p.board) h += boardSvgHtml(p.board, false);
 }
 }
 if(rec.board) h += "<h4>ばめんボード</h4>" + boardSvgHtml(rec.board, false);
@@ -1104,6 +1109,7 @@ if(rec.practices && rec.practices.length){
 h += "<h4>やった練習と「ねらい」</h4>";
 for(var p=0;p<rec.practices.length;p++){
 h += '<div class="pt">・' + esc(rec.practices[p].menu || "―") + (rec.practices[p].aim? "\n　ねらい：" + esc(rec.practices[p].aim): "") + "</div>";
+if(rec.practices[p].board) h += boardSvgHtml(rec.practices[p].board, true);
 }
 }
 if(rec.board) h += "<h4>ばめんボード</h4>" + boardSvgHtml(rec.board, true);
@@ -1132,7 +1138,7 @@ window.addEventListener("beforeprint", buildPrint);
 
 
 /* ---------- 場面ボード ---------- */
-var formBoard = null;
+var boardTarget = null;
 function boardSvgHtml(board, forPrint){
 if(!board || !board.pieces || !board.pieces.length) return "";
 var s = '<svg viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:6px auto;width:' + (forPrint? "230pt": "100%") + ';max-width:290px">';
@@ -1173,20 +1179,40 @@ s += '<circle cx="' + cx + '" cy="' + cy + '" r="17" fill="' + fill + '" stroke=
 s += "</svg>";
 return s;
 }
-function renderBoardPreview(){
-var pv = document.getElementById("boardPreview");
-var clr = document.getElementById("boardClearBtn");
-if(formBoard){
-pv.innerHTML = boardSvgHtml(formBoard, false);
+function setSetBoardPreview(div){
+var pv = div.querySelector(".set-board-preview");
+var clr = div.querySelector(".set-board-clear");
+if(!pv || !clr) return;
+if(div._board){
+pv.innerHTML = boardSvgHtml(div._board, false);
 clr.style.display = "";
 } else {
-pv.innerHTML = '<p class="empty-note">まだボードは無いよ。下のボタンから えがいてみよう。</p>';
+pv.innerHTML = '<p class="empty-note">まだボードは無いよ。</p>';
 clr.style.display = "none";
 }
 }
-document.getElementById("boardClearBtn").addEventListener("click", function(){
-askConfirm("このボードを けしますか？", function(){ formBoard = null; renderBoardPreview(); toast("ボードを けしたよ");});
+function wireSetBoard(div){
+var openBtn = div.querySelector(".set-board-open");
+var clearBtn = div.querySelector(".set-board-clear");
+if(openBtn){
+openBtn.addEventListener("click", function(){
+boardTarget = div;
+var sc = div._board || null;
+bArrows = sc && sc.arrows? JSON.parse(JSON.stringify(sc.arrows)): [];
+bBuildPieces(sc);
+bSetMode("move");
+document.getElementById("boardOverlay").classList.add("open");
+document.getElementById("boardOverlay").scrollTop = 0;
+requestAnimationFrame(function(){ bDrawArrows(null);});
 });
+}
+if(clearBtn){
+clearBtn.addEventListener("click", function(){
+askConfirm("このボードを けしますか？", function(){ div._board = null; setSetBoardPreview(div); toast("ボードを けしたよ");});
+});
+}
+setSetBoardPreview(div);
+}
 
 /* ボード編集（オーバーレイ） */
 var bPitch = document.getElementById("bPitch");
@@ -1409,24 +1435,16 @@ bPlaying = false;
 }
 requestAnimationFrame(frame);
 });
-document.getElementById("boardOpenBtn").addEventListener("click", function(){
-bArrows = formBoard && formBoard.arrows? JSON.parse(JSON.stringify(formBoard.arrows)): [];
-bBuildPieces(formBoard);
-bSetMode("move");
-document.getElementById("boardOverlay").classList.add("open");
-document.getElementById("boardOverlay").scrollTop = 0;
-requestAnimationFrame(function(){ bDrawArrows(null);});
-});
 document.getElementById("boardCancelBtn").addEventListener("click", function(){
 document.getElementById("boardOverlay").classList.remove("open");
 });
 document.getElementById("boardOkBtn").addEventListener("click", function(){
-formBoard = {
+var scene = {
 pieces: bPieces.map(function(p){ return { c:p.cls, x:+p.x.toFixed(3), y:+p.y.toFixed(3) };}),
 arrows: JSON.parse(JSON.stringify(bArrows))
 };
+if(boardTarget){ boardTarget._board = scene; setSetBoardPreview(boardTarget);}
 document.getElementById("boardOverlay").classList.remove("open");
-renderBoardPreview();
 toast("⚽ ボードを つけたよ！");
 });
 
@@ -1446,7 +1464,6 @@ document.getElementById("tabHistory").addEventListener("click", function(){ swit
 document.getElementById("dateInput").value = todayStr();
 addPracticeSet("", "");
 renderGoals();
-renderBoardPreview();
 renderNextAndCheck();
 renderHistory();
 })();
