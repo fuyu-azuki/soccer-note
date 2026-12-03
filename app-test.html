@@ -170,6 +170,7 @@ section.sec.s3{background:var(--s3)} section.sec.s4{background:var(--s4)}
 #bPitch .piece.ally{background:#2563eb;font-size:16px}
 #bPitch .piece.enemy{background:#dc2626;font-size:16px}
 #bPitch .piece.ball{background:#fff;font-size:24px;border-color:#d1d5db;width:38px;height:38px;margin:-19px 0 0 -19px;cursor:grab}
+#bPitch .piece.cone{background:#ff7a1a;clip-path:polygon(50% 2%, 98% 98%, 2% 98%);border:none;border-radius:0;width:42px;height:42px;margin:-21px 0 0 -21px;box-shadow:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
 .bo-bar{display:flex;gap:8px;margin-top:10px}
 .bo-bar button{flex:1;padding:12px 6px;font-size:15px;font-weight:bold;border-radius:12px;border:2px solid #16a34a;background:#fff;color:#14532d;cursor:pointer}
 .bo-bar button.active{background:#16a34a;color:#fff}
@@ -177,6 +178,7 @@ section.sec.s3{background:var(--s3)} section.sec.s4{background:var(--s4)}
 .bo-note{font-size:13px;color:#4b5563;line-height:1.6;margin-top:10px}
 .bo-note .lg-person{color:#ea580c;font-weight:bold}
 .bo-note .lg-ball{color:#a16207;font-weight:bold}
+#confirmModal{z-index:90}
 
 /* 下部タブ */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1.5px solid var(--line);display:flex;z-index:40;padding-bottom:env(safe-area-inset-bottom)}
@@ -422,10 +424,13 @@ header.top,main,nav.tabs,.toast,.modal-bg{display:none!important}
 <button id="boModeArrowBtn" type="button">➡ やじるしを かく</button>
 </div>
 <div class="bo-bar">
+<button id="boAddConeBtn" type="button">🔺 コーンを おく</button>
+</div>
+<div class="bo-bar">
 <button id="boResetBtn" type="button">コマを はじめの位置に もどす</button>
 <button id="boClearArrowsBtn" class="danger" type="button">やじるしを ぜんぶ けす</button>
 </div>
-<p class="bo-note"><span class="lg-person">オレンジの矢印</span>＝人の うごき、<span class="lg-ball">黄色い矢印</span>＝ボールの うごき（ボールから なぞると 黄色くなるよ）。矢印は なぞった通りの線になります（ジグザグもOK）。</p>
+<p class="bo-note"><span class="lg-person">オレンジの矢印</span>＝人の うごき、<span class="lg-ball">黄色い矢印</span>＝ボールの うごき（ボールから なぞると 黄色くなるよ）。矢印は なぞった通りの線になります（ジグザグもOK）。コーンは ドラッグで うごかせて、タップすると けせます。</p>
 <div class="bo-bar">
 <button id="boardOkBtn" type="button" style="background:#16a34a;color:#fff;font-size:17px">✅ これでOK</button>
 <button id="boardCancelBtn" type="button">やめる</button>
@@ -1168,7 +1173,11 @@ s += '<polygon points="' + ex + ',' + ey + ' ' + q1x + ',' + q1y + ' ' + q2x + '
 for(var ci=0; ci<board.pieces.length; ci++){
 var p = board.pieces[ci];
 var cx = (p.x*300).toFixed(1), cy = (p.y*400).toFixed(1);
-if(p.c === "ball"){
+if(p.c === "cone"){
+var nx = p.x*300, ny = p.y*400;
+s += '<polygon points="' + (nx-14).toFixed(1) + ',' + (ny+11).toFixed(1) + ' ' + nx.toFixed(1) + ',' + (ny-14).toFixed(1) + ' ' + (nx+14).toFixed(1) + ',' + (ny+11).toFixed(1) + '" fill="#ff7a1a" stroke="#ffffff" stroke-width="2"/>';
+s += '<rect x="' + (nx-16).toFixed(1) + '" y="' + (ny+10).toFixed(1) + '" width="32" height="5" rx="2" fill="#e65100"/>';
+} else if(p.c === "ball"){
 s += '<circle cx="' + cx + '" cy="' + cy + '" r="13" fill="#ffffff" stroke="#1f2937" stroke-width="2"/><text x="' + cx + '" y="' + (+cy+5) + '" font-size="13" text-anchor="middle">⚽</text>';
 } else {
 var fill = p.c === "me"? "#f59e0b": (p.c === "ally"? "#2563eb": "#dc2626");
@@ -1238,22 +1247,24 @@ function bPlace(p){
 p.el.style.left = (p.x*100) + "%";
 p.el.style.top = (p.y*100) + "%";
 }
+var bNextId = 0;
 function bBuildPieces(scene){
 bPitch.querySelectorAll(".piece").forEach(function(el){ el.remove();});
 bPieces = [];
 var src = scene && scene.pieces && scene.pieces.length
-? scene.pieces.map(function(p){ return { cls:p.c, label: p.c==="me"? "じぶん": (p.c==="ally"? "味": (p.c==="enemy"? "敵": "⚽")), x:p.x, y:p.y };})
+? scene.pieces.map(function(p){ return { cls:p.c, label: p.c==="me"? "じぶん": (p.c==="ally"? "味": (p.c==="enemy"? "敵": (p.c==="ball"? "⚽": ""))), x:p.x, y:p.y };})
 : B_DEFAULTS;
-src.forEach(function(sd){
+src.forEach(function(sd, idx){
 var el = document.createElement("div");
 el.className = "piece " + sd.cls;
 el.textContent = sd.label;
 bPitch.appendChild(el);
-var p = { el: el, x: sd.x, y: sd.y, cls: sd.cls };
+var p = { el: el, x: sd.x, y: sd.y, cls: sd.cls, id: idx };
 bPieces.push(p);
 bPlace(p);
 bAttachDrag(p);
 });
+bNextId = src.length;
 }
 function bRelPos(e){
 var r = bPitch.getBoundingClientRect();
@@ -1267,16 +1278,24 @@ if(bPlaying) return;
 if(bMode !== "move") return;
 e.preventDefault();
 try{ p.el.setPointerCapture(e.pointerId);}catch(err){}
+var downX = e.clientX, downY = e.clientY;
 function mv(ev){
 var q = bRelPos(ev);
 p.x = Math.min(0.96, Math.max(0.04, q.x));
 p.y = Math.min(0.97, Math.max(0.03, q.y));
 bPlace(p);
 }
-function up(){
+function up(ev){
 p.el.removeEventListener("pointermove", mv);
 p.el.removeEventListener("pointerup", up);
 p.el.removeEventListener("pointercancel", up);
+if(p.cls === "cone" && Math.hypot(ev.clientX - downX, ev.clientY - downY) < 8){
+askConfirm("このコーンを けしますか？", function(){
+bPieces = bPieces.filter(function(x){ return x !== p;});
+p.el.remove();
+bDrawArrows(null);
+});
+}
 }
 p.el.addEventListener("pointermove", mv);
 p.el.addEventListener("pointerup", up);
@@ -1337,7 +1356,7 @@ var d = Math.hypot(p.x - start.x, p.y - start.y);
 if(d < bestD){ bestD = d; targetPiece = p;}
 });
 if(targetPiece){ start.x = targetPiece.x; start.y = targetPiece.y;}
-var startPid = targetPiece? bPieces.indexOf(targetPiece): -1;
+var startPid = targetPiece? targetPiece.id: -1;
 var startType = (targetPiece && targetPiece.cls === "ball")? "ball": "person";
 var path = [{ x:start.x, y:start.y }];
 var drawing = true;
@@ -1393,9 +1412,10 @@ bDrawArrows(null);
 document.getElementById("boPlayBtn").addEventListener("click", function(){
 if(bPlaying) return;
 var moves = [];
-bPieces.forEach(function(p, i){
+bPieces.forEach(function(p){
+if(p.cls === "cone") return;
 for(var j=0; j<bArrows.length; j++){
-if(bArrows[j].pid === i){
+if(bArrows[j].pid === p.id){
 var a = bArrows[j];
 var cum = [0];
 for(var k=1; k<a.pts.length; k++) cum.push(cum[k-1] + Math.hypot(a.pts[k].x - a.pts[k-1].x, a.pts[k].y - a.pts[k-1].y));
@@ -1438,10 +1458,30 @@ requestAnimationFrame(frame);
 document.getElementById("boardCancelBtn").addEventListener("click", function(){
 document.getElementById("boardOverlay").classList.remove("open");
 });
+document.getElementById("boAddConeBtn").addEventListener("click", function(){
+var cones = bPieces.filter(function(p){ return p.cls === "cone";});
+if(cones.length >= 10){ toast("コーンは 10こまでだよ"); return;}
+var spots = [[0.5,0.45],[0.32,0.45],[0.68,0.45],[0.5,0.28],[0.32,0.28],[0.68,0.28],[0.5,0.68],[0.32,0.68],[0.68,0.68],[0.5,0.85]];
+var spot = spots[cones.length % spots.length];
+var el = document.createElement("div");
+el.className = "piece cone";
+el.textContent = "";
+bPitch.appendChild(el);
+var p = { el: el, x: spot[0], y: spot[1], cls: "cone", id: bNextId++ };
+bPieces.push(p);
+bPlace(p);
+bAttachDrag(p);
+});
 document.getElementById("boardOkBtn").addEventListener("click", function(){
 var scene = {
 pieces: bPieces.map(function(p){ return { c:p.cls, x:+p.x.toFixed(3), y:+p.y.toFixed(3) };}),
-arrows: JSON.parse(JSON.stringify(bArrows))
+arrows: bArrows.map(function(a){
+var idx = -1;
+bPieces.forEach(function(p, i){ if(p.id === a.pid) idx = i;});
+var c = JSON.parse(JSON.stringify(a));
+c.pid = idx;
+return c;
+})
 };
 if(boardTarget){ boardTarget._board = scene; setSetBoardPreview(boardTarget);}
 document.getElementById("boardOverlay").classList.remove("open");
