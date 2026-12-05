@@ -149,6 +149,37 @@ section.sec.s3{background:var(--s3)} section.sec.s4{background:var(--s4)}
 .data-btns button:active{background:#f3f4f6}
 .print-btn{width:100%;margin-top:14px;background:var(--navy);color:#fff;border:none;border-radius:999px;font-weight:900;font-size:16px;padding:13px}
 
+
+/* 場面ボード */
+.board-box{background:rgba(255,255,255,.85);border-radius:12px;padding:11px;margin-top:10px}
+.board-box-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.board-box-head b{font-size:15px}
+.board-note{font-size:12.5px;color:var(--muted)}
+.test-banner{background:#fef9c3;border:2px solid #eab308;border-radius:12px;padding:10px 13px;font-size:14px;font-weight:700;margin-top:10px;line-height:1.55}
+#boardOverlay{position:fixed;inset:0;background:#eef6ee;z-index:75;display:none;overflow-y:auto;padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
+#boardOverlay.open{display:block}
+#boardOverlay .bo-inner{max-width:430px;margin:0 auto}
+#boardOverlay h2{font-size:20px;color:#14532d;margin:2px 0 4px;text-align:center}
+#boHint{font-size:13.5px;color:#4b5563;text-align:center;margin:0 0 10px;line-height:1.55;min-height:2.6em}
+#bPitch{position:relative;width:100%;aspect-ratio:3/4;background:#2e9e4f;border:4px solid #fff;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.25);overflow:hidden;touch-action:none}
+#bPitch .stripes{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,#34a853 0,#34a853 12.5%,#2e9e4f 12.5%,#2e9e4f 25%)}
+#bPitch .lines{position:absolute;inset:0;width:100%;height:100%}
+#bArrows{position:absolute;inset:0;width:100%;height:100%;z-index:3}
+#bPitch .piece{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);z-index:4;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#bPitch .piece.me{background:#f59e0b;font-size:12px;color:#3a2a00}
+#bPitch .piece.ally{background:#2563eb;font-size:16px}
+#bPitch .piece.enemy{background:#dc2626;font-size:16px}
+#bPitch .piece.ball{background:#fff;font-size:24px;border-color:#d1d5db;width:38px;height:38px;margin:-19px 0 0 -19px;cursor:grab}
+#bPitch .piece.cone{background:#ff7a1a;clip-path:polygon(50% 2%, 98% 98%, 2% 98%);border:none;border-radius:0;width:42px;height:42px;margin:-21px 0 0 -21px;box-shadow:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.bo-bar{display:flex;gap:8px;margin-top:10px}
+.bo-bar button{flex:1;padding:12px 6px;font-size:15px;font-weight:bold;border-radius:12px;border:2px solid #16a34a;background:#fff;color:#14532d;cursor:pointer}
+.bo-bar button.active{background:#16a34a;color:#fff}
+.bo-bar button.danger{border-color:#dc2626;color:#dc2626}
+.bo-note{font-size:13px;color:#4b5563;line-height:1.6;margin-top:10px}
+.bo-note .lg-person{color:#ea580c;font-weight:bold}
+.bo-note .lg-ball{color:#a16207;font-weight:bold}
+#confirmModal{z-index:90}
+
 /* 下部タブ */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1.5px solid var(--line);display:flex;z-index:40;padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{flex:1;background:none;border:none;font-size:15.5px;font-weight:800;color:#9ca3af;padding:13px 6px 11px;border-top:3.5px solid transparent}
@@ -364,6 +395,51 @@ header.top,main,nav.tabs,.toast,.modal-bg{display:none!important}
 <button id="tabWrite" class="on" type="button">✎ ノートを書く</button>
 <button id="tabHistory" type="button">📖 これまでのノート</button>
 </nav>
+
+
+<!-- 場面ボード編集 -->
+<div id="boardOverlay">
+<div class="bo-inner">
+<h2>⚽ ばめんボード</h2>
+<p id="boHint"></p>
+<div id="bPitch">
+<div class="stripes"></div>
+<svg class="lines" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">
+<rect x="10" y="10" width="280" height="380" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+<line x1="10" y1="200" x2="290" y2="200" stroke="#ffffff" stroke-width="2.5"/>
+<circle cx="150" cy="200" r="45" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+<rect x="85" y="10" width="130" height="52" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+<rect x="85" y="338" width="130" height="52" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+<rect x="118" y="10" width="64" height="20" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+<rect x="118" y="370" width="64" height="20" fill="none" stroke="#ffffff" stroke-width="2.5"/>
+</svg>
+<svg id="bArrows"></svg>
+</div>
+<div class="bo-bar">
+<button id="boPlayBtn" type="button" style="background:#16a34a;color:#fff;font-size:16px">▶ うごかしてみる</button>
+</div>
+<div class="bo-bar">
+<button id="boModeMoveBtn" class="active" type="button">✋ コマを うごかす</button>
+<button id="boModeArrowBtn" type="button">➡ やじるしを かく</button>
+</div>
+<div class="bo-bar">
+<button id="boAddAllyBtn" type="button">＋ 味方を ついか</button>
+<button id="boAddEnemyBtn" type="button">＋ 敵を ついか</button>
+</div>
+<div class="bo-bar">
+<button id="boAddConeBtn" type="button">🔺 コーンを おく</button>
+</div>
+<div class="bo-bar">
+<button id="boResetBtn" type="button">コマを はじめの位置に もどす</button>
+<button id="boClearArrowsBtn" class="danger" type="button">やじるしを ぜんぶ けす</button>
+</div>
+<p class="bo-note"><span class="lg-person">オレンジの矢印</span>＝人の うごき、<span class="lg-ball">黄色い矢印</span>＝ボールの うごき（ボールから なぞると 黄色くなるよ）。矢印は なぞった通りの線になります（ジグザグもOK）。味方・敵・コーンは ドラッグで うごかせて、タップすると けせます。</p>
+<div class="bo-bar">
+<button id="boardOkBtn" type="button" style="background:#16a34a;color:#fff;font-size:17px">✅ これでOK</button>
+<button id="boardCancelBtn" type="button">やめる</button>
+</div>
+</div>
+</div>
 
 <!-- 目標編集モーダル -->
 <div class="modal-bg" id="goalModal">
@@ -600,13 +676,20 @@ div.innerHTML =
 '<label>やった練習</label>' +
 '<input type="text" class="p-menu" placeholder="れい：1対1、パス練習、シュート練習">' +
 '<label>その練習のねらい</label>' +
-'<input type="text" class="p-aim" placeholder="れい：相手を見てからドリブルする">';
+'<input type="text" class="p-aim" placeholder="れい：相手を見てからドリブルする">' +
+'<div class="board-box">' +
+'<div class="board-box-head"><b>⚽ ばめんボード</b><span class="board-note">この練習の場面を 残せるよ</span></div>' +
+'<div class="set-board-preview"><p class="empty-note">まだボードは無いよ。</p></div>' +
+'<button type="button" class="add-btn set-board-open" style="border-color:#0ea5e9;color:#0369a1;margin-top:6px">⚽ ボードをひらく</button>' +
+'<button type="button" class="del-btn set-board-clear" style="display:none;margin-top:8px">ボードをけす</button>' +
+'</div>';
 div.querySelector(".p-menu").value = menu || "";
 div.querySelector(".p-aim").value = aim || "";
 div.querySelector(".del-btn").addEventListener("click", function(){
 div.parentNode.removeChild(div);
 renumberPractice();
 });
+wireSetBoard(div);
 wrap.appendChild(div);
 }
 function renumberPractice(){
@@ -647,7 +730,12 @@ var sets = document.querySelectorAll("#practiceList .practice-set");
 for(var i=0;i<sets.length;i++){
 var menu = sets[i].querySelector(".p-menu").value.trim();
 var aim = sets[i].querySelector(".p-aim").value.trim();
-if(menu || aim) rec.practices.push({menu: menu, aim: aim});
+var bd = sets[i]._board || null;
+if(menu || aim || bd){
+var item = {menu: menu, aim: aim};
+if(bd) item.board = JSON.parse(JSON.stringify(bd));
+rec.practices.push(item);
+}
 }
 } else {
 rec.opponent = document.getElementById("opponentInput").value.trim();
@@ -891,8 +979,10 @@ h += "<h4>やった練習と ねらい</h4>";
 for(var i=0;i<rec.practices.length;i++){
 var p = rec.practices[i];
 h += '<div class="rb-text">・' + esc(p.menu || "―") + (p.aim? "\n　ねらい：" + esc(p.aim): "") + "</div>";
+if(p.board) h += boardSvgHtml(p.board, false);
 }
 }
+if(rec.board) h += "<h4>ばめんボード</h4>" + boardSvgHtml(rec.board, false);
 } else {
 h += "<h4>試合</h4>";
 var line = "";
@@ -1027,8 +1117,10 @@ if(rec.practices && rec.practices.length){
 h += "<h4>やった練習と「ねらい」</h4>";
 for(var p=0;p<rec.practices.length;p++){
 h += '<div class="pt">・' + esc(rec.practices[p].menu || "―") + (rec.practices[p].aim? "\n　ねらい：" + esc(rec.practices[p].aim): "") + "</div>";
+if(rec.practices[p].board) h += boardSvgHtml(rec.practices[p].board, true);
 }
 }
+if(rec.board) h += "<h4>ばめんボード</h4>" + boardSvgHtml(rec.board, true);
 } else {
 var line = "";
 if(rec.opponent) line += "あいて：" + esc(rec.opponent);
@@ -1051,6 +1143,354 @@ buildPrint();
 window.print();
 });
 window.addEventListener("beforeprint", buildPrint);
+
+
+/* ---------- 場面ボード ---------- */
+var boardTarget = null;
+function boardSvgHtml(board, forPrint){
+if(!board || !board.pieces || !board.pieces.length) return "";
+var s = '<svg viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" style="display:block;margin:6px auto;width:' + (forPrint? "230pt": "100%") + ';max-width:290px">';
+s += '<rect x="0" y="0" width="300" height="400" rx="10" fill="#2e9e4f"/>';
+s += '<rect x="10" y="10" width="280" height="380" fill="none" stroke="#ffffff" stroke-width="2.5"/>';
+s += '<line x1="10" y1="200" x2="290" y2="200" stroke="#ffffff" stroke-width="2.5"/>';
+s += '<circle cx="150" cy="200" r="45" fill="none" stroke="#ffffff" stroke-width="2.5"/>';
+s += '<rect x="85" y="10" width="130" height="52" fill="none" stroke="#ffffff" stroke-width="2.5"/>';
+s += '<rect x="85" y="338" width="130" height="52" fill="none" stroke="#ffffff" stroke-width="2.5"/>';
+var arrows = board.arrows || [];
+for(var ai=0; ai<arrows.length; ai++){
+var a = arrows[ai];
+if(!a.pts || a.pts.length < 2) continue;
+var color = a.t === "ball"? "#facc15": "#f97316";
+var d = "";
+for(var pi=0; pi<a.pts.length; pi++){ d += (pi? "L": "M") + (a.pts[pi].x*300).toFixed(1) + " " + (a.pts[pi].y*400).toFixed(1) + " ";}
+s += '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
+var last = a.pts[a.pts.length-1], prev = a.pts[a.pts.length-2];
+var ex = last.x*300, ey = last.y*400;
+var ang = Math.atan2((last.y-prev.y)*400, (last.x-prev.x)*300);
+var hl = 14, hw = 6.5;
+var bx = ex - Math.cos(ang)*4, by = ey - Math.sin(ang)*4;
+var q1x = bx - Math.cos(ang)*hl + Math.sin(ang)*hw, q1y = by - Math.sin(ang)*hl - Math.cos(ang)*hw;
+var q2x = bx - Math.cos(ang)*hl - Math.sin(ang)*hw, q2y = by - Math.sin(ang)*hl + Math.cos(ang)*hw;
+s += '<polygon points="' + ex + ',' + ey + ' ' + q1x + ',' + q1y + ' ' + q2x + ',' + q2y + '" fill="' + color + '"/>';
+}
+for(var ci=0; ci<board.pieces.length; ci++){
+var p = board.pieces[ci];
+var cx = (p.x*300).toFixed(1), cy = (p.y*400).toFixed(1);
+if(p.c === "cone"){
+var nx = p.x*300, ny = p.y*400;
+s += '<polygon points="' + (nx-14).toFixed(1) + ',' + (ny+11).toFixed(1) + ' ' + nx.toFixed(1) + ',' + (ny-14).toFixed(1) + ' ' + (nx+14).toFixed(1) + ',' + (ny+11).toFixed(1) + '" fill="#ff7a1a" stroke="#ffffff" stroke-width="2"/>';
+s += '<rect x="' + (nx-16).toFixed(1) + '" y="' + (ny+10).toFixed(1) + '" width="32" height="5" rx="2" fill="#e65100"/>';
+} else if(p.c === "ball"){
+s += '<circle cx="' + cx + '" cy="' + cy + '" r="13" fill="#ffffff" stroke="#1f2937" stroke-width="2"/><text x="' + cx + '" y="' + (+cy+5) + '" font-size="13" text-anchor="middle">⚽</text>';
+} else {
+var fill = p.c === "me"? "#f59e0b": (p.c === "ally"? "#2563eb": "#dc2626");
+var label = p.c === "me"? "じ": (p.c === "ally"? "味": "敵");
+s += '<circle cx="' + cx + '" cy="' + cy + '" r="17" fill="' + fill + '" stroke="#ffffff" stroke-width="2.5"/><text x="' + cx + '" y="' + (+cy+6) + '" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">' + label + '</text>';
+}
+}
+s += "</svg>";
+return s;
+}
+function setSetBoardPreview(div){
+var pv = div.querySelector(".set-board-preview");
+var clr = div.querySelector(".set-board-clear");
+if(!pv || !clr) return;
+if(div._board){
+pv.innerHTML = boardSvgHtml(div._board, false);
+clr.style.display = "";
+} else {
+pv.innerHTML = '<p class="empty-note">まだボードは無いよ。</p>';
+clr.style.display = "none";
+}
+}
+function wireSetBoard(div){
+var openBtn = div.querySelector(".set-board-open");
+var clearBtn = div.querySelector(".set-board-clear");
+if(openBtn){
+openBtn.addEventListener("click", function(){
+boardTarget = div;
+var sc = div._board || null;
+bArrows = sc && sc.arrows? JSON.parse(JSON.stringify(sc.arrows)): [];
+bBuildPieces(sc);
+bSetMode("move");
+document.getElementById("boardOverlay").classList.add("open");
+document.getElementById("boardOverlay").scrollTop = 0;
+requestAnimationFrame(function(){ bDrawArrows(null);});
+});
+}
+if(clearBtn){
+clearBtn.addEventListener("click", function(){
+askConfirm("このボードを けしますか？", function(){ div._board = null; setSetBoardPreview(div); toast("ボードを けしたよ");});
+});
+}
+setSetBoardPreview(div);
+}
+
+/* ボード編集（オーバーレイ） */
+var bPitch = document.getElementById("bPitch");
+var bSvg = document.getElementById("bArrows");
+var bPieces = [];
+var bArrows = [];
+var bMode = "move";
+var bPlaying = false;
+var B_DEFAULTS = [
+{ cls:"me", label:"じぶん", x:0.50, y:0.60 },
+{ cls:"ball", label:"⚽", x:0.56, y:0.56 }
+];
+var B_PERSON = "#f97316", B_BALL = "#facc15";
+function bPlace(p){
+p.el.style.left = (p.x*100) + "%";
+p.el.style.top = (p.y*100) + "%";
+}
+var bNextId = 0;
+function bBuildPieces(scene){
+bPitch.querySelectorAll(".piece").forEach(function(el){ el.remove();});
+bPieces = [];
+var src = scene && scene.pieces && scene.pieces.length
+? scene.pieces.map(function(p){ return { cls:p.c, label: p.c==="me"? "じぶん": (p.c==="ally"? "味": (p.c==="enemy"? "敵": (p.c==="ball"? "⚽": ""))), x:p.x, y:p.y };})
+: B_DEFAULTS;
+src.forEach(function(sd, idx){
+var el = document.createElement("div");
+el.className = "piece " + sd.cls;
+el.textContent = sd.label;
+bPitch.appendChild(el);
+var p = { el: el, x: sd.x, y: sd.y, cls: sd.cls, id: idx };
+bPieces.push(p);
+bPlace(p);
+bAttachDrag(p);
+});
+bNextId = src.length;
+}
+function bRelPos(e){
+var r = bPitch.getBoundingClientRect();
+var x = (e.clientX - r.left) / r.width;
+var y = (e.clientY - r.top) / r.height;
+return { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
+}
+function bAttachDrag(p){
+p.el.addEventListener("pointerdown", function(e){
+if(bPlaying) return;
+if(bMode !== "move") return;
+e.preventDefault();
+try{ p.el.setPointerCapture(e.pointerId);}catch(err){}
+var downX = e.clientX, downY = e.clientY;
+function mv(ev){
+var q = bRelPos(ev);
+p.x = Math.min(0.96, Math.max(0.04, q.x));
+p.y = Math.min(0.97, Math.max(0.03, q.y));
+bPlace(p);
+}
+function up(ev){
+p.el.removeEventListener("pointermove", mv);
+p.el.removeEventListener("pointerup", up);
+p.el.removeEventListener("pointercancel", up);
+if((p.cls === "cone" || p.cls === "ally" || p.cls === "enemy") && Math.hypot(ev.clientX - downX, ev.clientY - downY) < 8){
+var what = p.cls === "cone"? "コーン": (p.cls === "ally"? "味方": "敵");
+askConfirm("この" + what + "を けしますか？", function(){
+bPieces = bPieces.filter(function(x){ return x !== p;});
+p.el.remove();
+bDrawArrows(null);
+});
+}
+}
+p.el.addEventListener("pointermove", mv);
+p.el.addEventListener("pointerup", up);
+p.el.addEventListener("pointercancel", up);
+});
+}
+function bDrawArrows(preview){
+var r = bPitch.getBoundingClientRect();
+bSvg.setAttribute("viewBox", "0 0 " + r.width + " " + r.height);
+var out = "";
+function one(a, dash){
+var color = a.t === "ball"? B_BALL: B_PERSON;
+var pts = a.pts;
+if(!pts || pts.length < 2) return "";
+var last = pts[pts.length-1], prev = pts[pts.length-2];
+var ex = last.x*r.width, ey = last.y*r.height;
+var ang = Math.atan2((last.y-prev.y)*r.height, (last.x-prev.x)*r.width);
+var hl = 14, hw = 6.5;
+var bx = ex - Math.cos(ang)*4, by = ey - Math.sin(ang)*4;
+var p1x = bx - Math.cos(ang)*hl + Math.sin(ang)*hw, p1y = by - Math.sin(ang)*hl - Math.cos(ang)*hw;
+var p2x = bx - Math.cos(ang)*hl - Math.sin(ang)*hw, p2y = by - Math.sin(ang)*hl + Math.cos(ang)*hw;
+var d = pts.map(function(pt, i){ return (i? "L": "M") + (pt.x*r.width).toFixed(1) + " " + (pt.y*r.height).toFixed(1);}).join(" ");
+return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"' + (dash? ' stroke-dasharray="8 6" opacity="0.7"': "") + '/>' +
+'<polygon points="' + ex + ',' + ey + ' ' + p1x + ',' + p1y + ' ' + p2x + ',' + p2y + '" fill="' + color + '"' + (dash? ' opacity="0.7"': "") + '/>';
+}
+bArrows.forEach(function(a){ out += one(a, false);});
+if(preview) out += one(preview, true);
+bSvg.innerHTML = out;
+}
+function bArrowLength(a){
+var L = 0;
+for(var i=1; i<a.pts.length; i++) L += Math.hypot(a.pts[i].x - a.pts[i-1].x, a.pts[i].y - a.pts[i-1].y);
+return L;
+}
+function bDistToSeg(px, py, s){
+var dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+var len2 = dx*dx + dy*dy;
+var t = len2? ((px - s.x1)*dx + (py - s.y1)*dy) / len2: 0;
+t = Math.min(1, Math.max(0, t));
+return Math.hypot(px - (s.x1 + dx*t), py - (s.y1 + dy*t));
+}
+function bDistToArrow(px, py, a){
+var best = Infinity;
+for(var i=1; i<a.pts.length; i++){
+var d = bDistToSeg(px, py, { x1:a.pts[i-1].x, y1:a.pts[i-1].y, x2:a.pts[i].x, y2:a.pts[i].y });
+if(d < best) best = d;
+}
+return best;
+}
+bPitch.addEventListener("pointerdown", function(e){
+if(bPlaying) return;
+if(bMode !== "arrow") return;
+e.preventDefault();
+var start = bRelPos(e);
+var targetPiece = null, bestD = 0.09;
+bPieces.forEach(function(p){
+var d = Math.hypot(p.x - start.x, p.y - start.y);
+if(d < bestD){ bestD = d; targetPiece = p;}
+});
+if(targetPiece){ start.x = targetPiece.x; start.y = targetPiece.y;}
+var startPid = targetPiece? targetPiece.id: -1;
+var startType = (targetPiece && targetPiece.cls === "ball")? "ball": "person";
+var path = [{ x:start.x, y:start.y }];
+var drawing = true;
+function mv(ev){
+if(!drawing) return;
+var q = bRelPos(ev);
+var last = path[path.length-1];
+if(Math.hypot(q.x - last.x, q.y - last.y) > 0.02) path.push({ x:q.x, y:q.y });
+bDrawArrows(path.length > 1? { pts:path, t:startType }: null);
+}
+function up(ev){
+drawing = false;
+bPitch.removeEventListener("pointermove", mv);
+bPitch.removeEventListener("pointerup", up);
+bPitch.removeEventListener("pointercancel", up);
+var q = bRelPos(ev);
+var last = path[path.length-1];
+if(Math.hypot(q.x - last.x, q.y - last.y) > 0.005) path.push({ x:q.x, y:q.y });
+if(bArrowLength({ pts:path }) <= 0.03){
+var best = -1, bd = 0.06;
+bArrows.forEach(function(a, i){
+var d = bDistToArrow(q.x, q.y, a);
+if(d < bd){ bd = d; best = i;}
+});
+if(best >= 0) bArrows.splice(best, 1);
+} else {
+bArrows.push({ pts:path, t:startType, pid:startPid });
+}
+bDrawArrows(null);
+}
+bPitch.addEventListener("pointermove", mv);
+bPitch.addEventListener("pointerup", up);
+bPitch.addEventListener("pointercancel", up);
+});
+function bSetMode(m){
+bMode = m;
+document.getElementById("boModeMoveBtn").className = m === "move"? "active": "";
+document.getElementById("boModeArrowBtn").className = m === "arrow"? "active": "";
+document.getElementById("boHint").textContent = m === "move"
+? "コマを ゆびで ドラッグして うごかせるよ"
+: "なぞった通りの線になるよ（ジグザグもOK）。人からだと オレンジ、ボールからだと 黄色の矢印。矢印を タップすると けえるよ";
+}
+document.getElementById("boModeMoveBtn").addEventListener("click", function(){ bSetMode("move");});
+document.getElementById("boModeArrowBtn").addEventListener("click", function(){ bSetMode("arrow");});
+document.getElementById("boResetBtn").addEventListener("click", function(){
+bBuildPieces(null);
+bDrawArrows(null);
+});
+document.getElementById("boClearArrowsBtn").addEventListener("click", function(){
+bArrows = [];
+bDrawArrows(null);
+});
+document.getElementById("boPlayBtn").addEventListener("click", function(){
+if(bPlaying) return;
+var moves = [];
+bPieces.forEach(function(p){
+if(p.cls === "cone") return;
+for(var j=0; j<bArrows.length; j++){
+if(bArrows[j].pid === p.id){
+var a = bArrows[j];
+var cum = [0];
+for(var k=1; k<a.pts.length; k++) cum.push(cum[k-1] + Math.hypot(a.pts[k].x - a.pts[k-1].x, a.pts[k].y - a.pts[k-1].y));
+moves.push({ p:p, a:a, cum:cum, total:cum[cum.length-1] });
+break;
+}
+}
+});
+if(!moves.length) return;
+bPlaying = true;
+var t0 = null;
+function frame(ts){
+if(!t0) t0 = ts;
+var elapsed = ts - t0;
+var allDone = true;
+moves.forEach(function(m){
+var dur = Math.min(2600, Math.max(1000, 700 + m.total*2200));
+var k = Math.min(1, elapsed / dur);
+if(k < 1) allDone = false;
+var e2 = k < 0.5? 2*k*k: 1 - Math.pow(-2*k + 2, 2) / 2;
+var target = m.total * e2;
+var seg = 1;
+while(seg < m.cum.length - 1 && m.cum[seg] < target) seg++;
+var segLen = (m.cum[seg] - m.cum[seg-1]) || 1;
+var f = (target - m.cum[seg-1]) / segLen;
+var p0 = m.a.pts[seg-1], p1 = m.a.pts[seg];
+m.p.x = Math.min(0.96, Math.max(0.04, p0.x + (p1.x - p0.x) * f));
+m.p.y = Math.min(0.97, Math.max(0.03, p0.y + (p1.y - p0.y) * f));
+bPlace(m.p);
+});
+if(!allDone){ requestAnimationFrame(frame);}
+else {
+bArrows = bArrows.filter(function(a){ return !moves.some(function(m){ return m.a === a;});});
+bDrawArrows(null);
+bPlaying = false;
+}
+}
+requestAnimationFrame(frame);
+});
+document.getElementById("boardCancelBtn").addEventListener("click", function(){
+document.getElementById("boardOverlay").classList.remove("open");
+});
+function bAddPiece(cls, label, spots, max, maxMsg){
+var same = bPieces.filter(function(p){ return p.cls === cls;});
+if(same.length >= max){ toast(maxMsg); return;}
+var spot = spots[same.length % spots.length];
+var el = document.createElement("div");
+el.className = "piece " + cls;
+el.textContent = label;
+bPitch.appendChild(el);
+var p = { el: el, x: spot[0], y: spot[1], cls: cls, id: bNextId++ };
+bPieces.push(p);
+bPlace(p);
+bAttachDrag(p);
+}
+document.getElementById("boAddAllyBtn").addEventListener("click", function(){
+bAddPiece("ally", "味", [[0.3,0.55],[0.7,0.55],[0.2,0.75],[0.8,0.75],[0.5,0.78],[0.35,0.35],[0.65,0.35]], 7, "味方は 7人までだよ");
+});
+document.getElementById("boAddEnemyBtn").addEventListener("click", function(){
+bAddPiece("enemy", "敵", [[0.5,0.2],[0.3,0.3],[0.7,0.3],[0.2,0.15],[0.8,0.15],[0.4,0.42],[0.6,0.42],[0.5,0.08]], 8, "敵は 8人までだよ");
+});
+document.getElementById("boAddConeBtn").addEventListener("click", function(){
+bAddPiece("cone", "", [[0.5,0.45],[0.32,0.45],[0.68,0.45],[0.5,0.28],[0.32,0.28],[0.68,0.28],[0.5,0.68],[0.32,0.68],[0.68,0.68],[0.5,0.85]], 10, "コーンは 10こまでだよ");
+});
+document.getElementById("boardOkBtn").addEventListener("click", function(){
+var scene = {
+pieces: bPieces.map(function(p){ return { c:p.cls, x:+p.x.toFixed(3), y:+p.y.toFixed(3) };}),
+arrows: bArrows.map(function(a){
+var idx = -1;
+bPieces.forEach(function(p, i){ if(p.id === a.pid) idx = i;});
+var c = JSON.parse(JSON.stringify(a));
+c.pid = idx;
+return c;
+})
+};
+if(boardTarget){ boardTarget._board = scene; setSetBoardPreview(boardTarget);}
+document.getElementById("boardOverlay").classList.remove("open");
+toast("⚽ ボードを つけたよ！");
+});
 
 /* ---------- タブ切り替え ---------- */
 function switchView(which){
