@@ -1,0 +1,2484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>作戦ボードアニメーション作成スタジオ</title>
+<!-- 追加機能 v3（2026-11-26）：①自動保存（localStorage）＋復元表示 ②名前を付けて複数保存 ③8人制テンプレ（2-3-2／3-3-1） ④コマ一覧PNG書き出し ⑤ボールの軌跡（点線・オレンジ＋表示切替） ⑥オールクリア（空の状態にする） ⑦確認ダイアログのページ内化（confirm非対応環境向け） ⑧配置テンプレを青／赤別々に適用 -->
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    background-color: #0f172a;
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 12px;
+  }
+  .app-wrapper {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .header-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background-color: #1e293b;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1px solid #334155;
+  }
+  .header-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .mode-badge {
+    font-size: 0.78rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 700;
+    background-color: #0284c7;
+    color: #fff;
+  }
+  .mode-badge.playing {
+    background-color: #16a34a;
+  }
+  .board-card {
+    background-color: #1e293b;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #334155;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    background-color: #35704a;
+    touch-action: none;
+    user-select: none;
+  }
+  .caption-display {
+    background-color: #0f172a;
+    padding: 12px 16px;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-size: 1rem;
+    font-weight: 700;
+    color: #f8fafc;
+    border-top: 2px solid #334155;
+  }
+  .panel {
+    background-color: #1e293b;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #334155;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .panel-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #94a3b8;
+    min-width: 72px;
+  }
+  button {
+    background-color: #2563eb;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s, background-color 0.15s;
+  }
+  button:active {
+    opacity: 0.8;
+  }
+  button.green { background-color: #16a34a; }
+  button.red { background-color: #dc2626; }
+  button.purple { background-color: #7c3aed; }
+  button.orange { background-color: #ea580c; }
+  button.gray { background-color: #475569; }
+  button.outline {
+    background-color: transparent;
+    border: 1px solid #64748b;
+    color: #e2e8f0;
+  }
+  button.active-kf {
+    background-color: #f59e0b;
+    color: #0f172a;
+    font-weight: 800;
+  }
+  input[type="text"], input[type="number"] {
+    background-color: #0f172a;
+    color: #ffffff;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.88rem;
+  }
+  input[type="number"] {
+    width: 68px;
+  }
+  input[type="text"] {
+    flex: 1;
+    min-width: 180px;
+  }
+  .kf-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hint-text {
+    font-size: 0.78rem;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+  .draggable {
+    cursor: grab;
+  }
+  .draggable:active {
+    cursor: grabbing;
+  }
+  .selected-ring {
+    stroke: #fde047;
+    stroke-width: 3;
+    stroke-dasharray: 4,2;
+  }
+  .touch-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background-color: #0f172a;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+  }
+  .dpad-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 42px);
+    grid-template-rows: repeat(2, 38px);
+    gap: 4px;
+  }
+  .dpad-btn {
+    padding: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    background-color: #334155;
+    border: 1px solid #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: manipulation;
+  }
+  .dpad-btn:active {
+    background-color: #2563eb;
+  }
+  .coord-inputs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    color: #cbd5e1;
+  }
+  .coord-inputs input[type="number"] {
+    width: 62px;
+    padding: 5px 6px;
+    text-align: center;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 100;
+  }
+  .modal-box {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 640px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  textarea {
+    width: 100%;
+    height: 180px;
+    background: #0f172a;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: monospace;
+    font-size: 0.78rem;
+  }
+
+  @media (orientation: landscape) and (max-height: 540px) {
+    body {
+      padding: 6px;
+    }
+    .app-wrapper {
+      gap: 6px;
+      max-width: 100%;
+    }
+    .header-bar {
+      padding: 6px 10px;
+    }
+    .board-card {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 54px);
+    }
+    .board-card svg {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: auto;
+      max-width: 100%;
+      max-height: calc(100vh - 96px);
+      margin: 0 auto;
+    }
+    .caption-display {
+      flex: 0 0 auto;
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+    }
+    .panel {
+      padding: 8px 10px;
+      gap: 6px;
+    }
+    button {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+  }
+
+</style>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <div class="header-bar">
+    <span class="header-title">作戦ボードアニメーション作成スタジオ</span>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button id="btn-undo" class="gray" style="padding:5px 10px; font-size:0.8rem;" disabled>↶ 1つ戻る</button>
+      <span id="mode-badge" class="mode-badge">編集モード（ドラッグで移動）</span>
+    </div>
+  </div>
+
+    <div id="restore-notice" style="display:none; background-color:#14532d; color:#bbf7d0; border:1px solid #166534; border-radius:10px; padding:9px 14px; font-size:0.88rem; font-weight:700;">前回の編集を復元しました</div>
+  <div class="board-card">
+    <svg id="pitch" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">
+      <!-- ピッチ -->
+      <rect x="0" y="0" width="800" height="500" fill="#35704a" />
+      <g id="pitch-lines-layer"></g>
+      <!-- 動線ガイドレイヤー（編集時のみ表示） -->
+      <g id="ghost-layer"></g>
+      <!-- 駒レイヤー -->
+      <g id="pieces-layer"></g>
+    </svg>
+    <div id="caption-display" class="caption-display">ここにキャプションが表示されます</div>
+  </div>
+
+  <!-- 再生コントロール＆コート設定 -->
+  <div class="panel">
+    <div class="panel-row">
+      <span class="section-label">再生・確認</span>
+      <button id="btn-play" class="green">▶ 再生</button>
+      <button id="btn-stop" class="gray">■ 編集に戻る</button>
+      <button id="btn-prev-kf" class="outline" style="padding:6px 10px;">⏮ 前コマ</button>
+      <button id="btn-next-kf" class="outline" style="padding:6px 10px;">⏭ 次コマ</button>
+      <select id="select-play-speed" style="background:#0f172a; color:#fff; border:1px solid #475569; border-radius:6px; padding:6px 8px; font-size:0.85rem;">
+        <option value="0.5">速度: 0.5x</option>
+        <option value="1" selected>速度: 1.0x</option>
+        <option value="1.5">速度: 1.5x</option>
+        <option value="2">速度: 2.0x</option>
+      </select>
+      <span id="time-indicator" style="font-variant-numeric: tabular-nums; font-size:0.88rem; color:#e2e8f0; margin-left:4px;">0.0s</span>
+      <label style="font-size:0.82rem; color:#cbd5e1; margin-left:auto; display:flex; align-items:center; gap:4px;">
+        <input type="checkbox" id="chk-loop" checked> ループ再生
+      </label>
+      <label style="font-size:0.82rem; color:#fdba74; display:flex; align-items:center; gap:4px;">
+        <input type="checkbox" id="chk-ball-trail" checked> ボールの軌跡
+      </label>
+    </div>
+    <div class="panel-row">
+      <span class="section-label">コート種別</span>
+      <select id="select-pitch-kind" style="background:#0f172a; color:#fff; border:1px solid #475569; border-radius:6px; padding:6px 8px; font-size:0.85rem;">
+        <option value="full" selected>フルピッチ</option>
+        <option value="half">ハーフコート（片側）</option>
+        <option value="penalty">ペナルティエリア付近</option>
+        <option value="futsal">フットサル／少年サッカー風</option>
+        <option value="blank">無地芝生（ラインなし）</option>
+      </select>
+      <div id="zoom-controls" style="display:inline-flex; flex-wrap:wrap; align-items:center; gap:5px; margin-left:auto; background:#0f172a; padding:4px 8px; border-radius:6px; border:1px solid #475569;">
+        <span style="font-size:0.8rem; color:#94a3b8;">🔍 ズーム:</span>
+        <button type="button" id="btn-zoom-out" class="gray" style="padding:3px 8px; font-size:0.82rem;">－</button>
+        <span id="zoom-label" style="font-variant-numeric:tabular-nums; font-size:0.82rem; min-width:42px; text-align:center; color:#fde047;">100%</span>
+        <button type="button" id="btn-zoom-in" class="gray" style="padding:3px 8px; font-size:0.82rem;">＋</button>
+        <button type="button" id="btn-zoom-piece" class="outline" style="padding:3px 8px; font-size:0.75rem;" title="選択中の駒を中心にズーム">🎯 選択駒</button>
+        <label style="display:inline-flex; align-items:center; gap:3px; font-size:0.75rem; color:#e2e8f0; cursor:pointer;" title="オンにするとピッチをタップした場所をズーム中心にします">
+          <input type="checkbox" id="chk-zoom-pick"> 位置指定
+        </label>
+        <button type="button" id="btn-zoom-reset" class="outline" style="padding:3px 7px; font-size:0.75rem;">リセット</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- タイムライン（キーフレーム） -->
+  <div class="panel">
+    <div class="panel-row">
+      <span class="section-label">時間コマ</span>
+      <div id="kf-list" class="kf-list"></div>
+    </div>
+    <div class="panel-row">
+      <span class="section-label">コマ操作</span>
+      <input type="number" id="input-time" step="0.5" min="0" value="2.0" title="秒数">
+      <span style="font-size:0.82rem;">秒に</span>
+      <button id="btn-add-kf">+ コマを追加（今の配置をコピー）</button>
+      <button id="btn-del-kf" class="outline">選択中のコマ削除</button>
+    </div>
+    <div class="panel-row">
+      <span class="section-label">字幕(コマ別)</span>
+      <input type="text" id="input-caption" placeholder="この時間帯に表示するキャプションを入力...">
+    </div>
+  </div>
+
+  <!-- 駒の追加・削除 -->
+  <div class="panel">
+    <div class="panel-row">
+      <span class="section-label">駒を追加</span>
+      <button id="add-blue">+ 攻撃(青)</button>
+      <button id="add-red" class="red">+ 守備(赤)</button>
+      <button id="add-coach" class="purple">+ コーチ(紫)</button>
+      <button id="add-ball" class="gray">+ ボール</button>
+      <button id="add-cone" class="orange">+ コーン</button>
+      <button id="add-goal" style="background-color:#0d9488;">+ ゴール</button>
+    </div>
+    <div class="panel-row">
+      <span class="section-label">配置テンプレ</span>
+      <button id="btn-tpl-b232" class="outline" style="border-left:6px solid #2563eb;">青 2-3-2</button>
+      <button id="btn-tpl-b331" class="outline" style="border-left:6px solid #2563eb;">青 3-3-1</button>
+      <button id="btn-tpl-r232" class="outline" style="border-left:6px solid #dc2626;">赤 2-3-2</button>
+      <button id="btn-tpl-r331" class="outline" style="border-left:6px solid #dc2626;">赤 3-3-1</button>
+      <span style="font-size:0.78rem; color:#94a3b8;">青8人＋赤8人＋ボールを今のコマに配置（1つ戻るで戻せます）</span>
+    </div>
+    <div class="panel-row">
+      <span class="section-label">選択中の駒</span>
+      <span id="selected-info" style="font-size:0.85rem; color:#fde047;">なし（ピッチ上の駒をタップ）</span>
+      <input type="text" id="input-label" placeholder="ラベル(例: B1)" style="max-width:110px; display:none;">
+      <select id="select-piece-scale" style="display:none; background:#0f172a; color:#fff; border:1px solid #475569; border-radius:6px; padding:6px 8px; font-size:0.85rem;">
+        <option value="0.65">サイズ: 極小 (0.65x)</option>
+        <option value="0.8">サイズ: 小 (0.8x)</option>
+        <option value="1" selected>サイズ: 標準 (1.0x)</option>
+        <option value="1.25">サイズ: 大 (1.25x)</option>
+        <option value="1.5">サイズ: 特大 (1.5x)</option>
+      </select>
+      <button id="btn-rotate-goal" class="outline" style="display:none;">↻ 向き回転</button>
+      <div id="gaze-control-wrap" style="display:none; flex-wrap:wrap; align-items:center; gap:8px; font-size:0.82rem; color:#e2e8f0; background:#0f172a; padding:5px 8px; border-radius:6px; border:1px solid #475569;">
+        <label style="display:inline-flex; align-items:center; gap:4px;">
+          <span>👁 向き:</span>
+          <input type="range" id="input-gaze-angle" min="0" max="360" step="15" value="0" style="width:76px; accent-color:#fde047;">
+          <span id="gaze-angle-label" style="font-variant-numeric:tabular-nums; min-width:34px; color:#fde047;">OFF</span>
+        </label>
+        <label style="display:inline-flex; align-items:center; gap:4px;">
+          <span>長さ:</span>
+          <input type="range" id="input-gaze-length" min="0.6" max="2.2" step="0.2" value="1.0" style="width:68px; accent-color:#38bdf8;">
+          <span id="gaze-length-label" style="font-variant-numeric:tabular-nums; min-width:30px; color:#38bdf8;">1.0x</span>
+        </label>
+        <button type="button" id="btn-clear-gaze" class="outline" style="padding:2px 6px; font-size:0.75rem;">消す</button>
+      </div>
+      <button id="btn-del-piece" class="outline" style="display:none;">この駒を削除</button>
+    </div>
+    <div id="touch-controls" class="touch-controls" style="display:none;">
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <label style="font-size:0.82rem; color:#fde047; font-weight:700; display:flex; align-items:center; gap:6px;">
+          <input type="checkbox" id="chk-tap-move" checked> ピッチをタップした場所へ移動
+        </label>
+        <div class="coord-inputs">
+          <span>X:</span><input type="number" id="input-pos-x" step="5" min="15" max="785">
+          <span>Y:</span><input type="number" id="input-pos-y" step="5" min="15" max="485">
+          <span style="font-size:0.75rem; color:#94a3b8;">(5px刻み)</span>
+        </div>
+      </div>
+      <div class="dpad-grid" title="微調整ボタン">
+        <div></div>
+        <button type="button" class="dpad-btn" data-dx="0" data-dy="-5">↑</button>
+        <div></div>
+        <button type="button" class="dpad-btn" data-dx="-5" data-dy="0">←</button>
+        <button type="button" class="dpad-btn" data-dx="0" data-dy="5">↓</button>
+        <button type="button" class="dpad-btn" data-dx="5" data-dy="0">→</button>
+      </div>
+    </div>
+    <div class="hint-text">
+      使い方：① 0.0秒で初期配置を作る → ② 「+ コマを追加」で次の秒数（例: 2.0秒）を増やし、選手やボールをドラッグして動かす → ③ 「▶ 再生」で滑らかに補間されます。
+    </div>
+  </div>
+
+  <!-- 保存・書き出し -->
+  <div class="panel">
+    <div class="panel-row">
+      <span class="section-label">保存・出力</span>
+      <button id="btn-export-gif" style="background-color:#d97706;">GIF書き出し</button>
+      <button id="btn-export-html" class="green">単体HTMLコードを書き出し</button>
+      <button id="btn-export-sheet" style="background-color:#0d9488;">コマ一覧を画像で書き出し</button>
+      <button id="btn-save-json" class="outline">編集データをコピー</button>
+      <button id="btn-load-json" class="outline">データ読込</button>
+      <button id="btn-preset-reset" class="outline">サンプル初期化</button>
+      <button id="btn-all-clear" class="red">オールクリア（空にする）</button>
+    </div>
+  </div>
+  <!-- 名前付き保存（追加機能②） -->
+  <div class="panel">
+    <div class="panel-row">
+      <span class="section-label">マイ保存</span>
+      <input type="text" id="input-project-name" placeholder="名前（例：展開① 3v3+3）" style="flex:1; min-width:150px; background:#0f172a; color:#fff; border:1px solid #475569; border-radius:6px; padding:7px 10px; font-size:0.9rem;">
+      <button id="btn-save-project" class="green">名前を付けて保存</button>
+    </div>
+    <div id="project-list" style="display:flex; flex-direction:column; gap:6px;"></div>
+  </div>
+</div>
+
+<!-- コード表示モーダル -->
+<div id="modal" class="modal-backdrop">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <strong id="modal-title">書き出し結果</strong>
+      <button id="modal-close" class="gray">閉じる</button>
+    </div>
+    <textarea id="modal-textarea"></textarea>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button id="modal-apply" class="green" style="display:none;">読み込む</button>
+      <button id="modal-copy">すべてコピー</button>
+    </div>
+  </div>
+</div>
+
+  <!-- ページ内確認ダイアログ（confirm() が効かない環境用） -->
+  <div id="ui-confirm" class="hidden fixed inset-0 flex items-center justify-center bg-black bg-opacity-60 p-4" style="z-index:200;">
+    <div class="bg-gray-800 border border-gray-600 rounded-xl p-5 w-full max-w-sm shadow-2xl">
+      <p id="ui-confirm-msg" class="text-sm text-gray-100" style="white-space:pre-line;"></p>
+      <div class="flex gap-2 mt-4">
+        <button id="ui-confirm-cancel" class="flex-1 bg-gray-600 hover:bg-gray-500 py-2 rounded font-bold text-sm text-white">やめる</button>
+        <button id="ui-confirm-ok" class="flex-1 bg-red-600 hover:bg-red-500 py-2 rounded font-bold text-sm text-white">実行する</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  // 初期状態（サンプル：ワンツーパス）
+  let state = {
+    pitch: {
+      kind: 'full' // 'full' | 'half' | 'penalty' | 'futsal' | 'blank'
+    },
+    pieces: [
+      { id: 'p1', type: 'blue', label: 'B1' },
+      { id: 'p2', type: 'blue', label: 'B2' },
+      { id: 'p3', type: 'red',  label: 'R1' },
+      { id: 'b1', type: 'ball', label: '' },
+      { id: 'c1', type: 'cone', label: '' },
+      { id: 'c2', type: 'cone', label: '' }
+    ],
+    keyframes: [
+      {
+        time: 0,
+        caption: '① B1がドリブルで運び、B2がサポートに入る',
+        positions: {
+          p1: { x: 220, y: 260 },
+          p2: { x: 380, y: 170 },
+          p3: { x: 360, y: 260 },
+          b1: { x: 238, y: 260 },
+          c1: { x: 680, y: 200 },
+          c2: { x: 680, y: 300 }
+        }
+      },
+      {
+        time: 2.0,
+        caption: '② 相手R1を引きつけてB2へパス',
+        positions: {
+          p1: { x: 300, y: 260 },
+          p2: { x: 420, y: 165 },
+          p3: { x: 340, y: 260 },
+          b1: { x: 420, y: 183 },
+          c1: { x: 680, y: 200 },
+          c2: { x: 680, y: 300 }
+        }
+      },
+      {
+        time: 4.0,
+        caption: '③ B1が裏へ抜け出し、リターンパスを受けてゴールへ',
+        positions: {
+          p1: { x: 520, y: 250 },
+          p2: { x: 440, y: 175 },
+          p3: { x: 390, y: 240 },
+          b1: { x: 538, y: 250 },
+          c1: { x: 680, y: 200 },
+          c2: { x: 680, y: 300 }
+        }
+      },
+      {
+        time: 6.0,
+        caption: '④ ゲートへシュート！',
+        positions: {
+          p1: { x: 550, y: 250 },
+          p2: { x: 450, y: 180 },
+          p3: { x: 420, y: 245 },
+          b1: { x: 695, y: 250 },
+          c1: { x: 680, y: 200 },
+          c2: { x: 680, y: 300 }
+        }
+      }
+    ]
+  };
+
+  // ===== 追加機能⑦：ページ内確認ダイアログ（2026-11-26） =====
+  // ネイティブの confirm() はアプリ内ブラウザ等で表示されず「押しても無反応」になるため、
+  // 確認はページ内ダイアログで出す。第2引数 true は通知モード（OKのみ）
+  let uiConfirmResolve = null;
+  function uiConfirm(message, infoOnly) {
+    return new Promise(resolve => {
+      uiConfirmResolve = resolve;
+      document.getElementById('ui-confirm-msg').textContent = message;
+      document.getElementById('ui-confirm-cancel').style.display = infoOnly ? 'none' : '';
+      document.getElementById('ui-confirm-ok').textContent = infoOnly ? 'OK' : '実行する';
+      document.getElementById('ui-confirm').classList.remove('hidden');
+    });
+  }
+  function closeUiConfirm(result) {
+    document.getElementById('ui-confirm').classList.add('hidden');
+    if (uiConfirmResolve) { const r = uiConfirmResolve; uiConfirmResolve = null; r(result); }
+  }
+  document.getElementById('ui-confirm-ok').addEventListener('click', () => closeUiConfirm(true));
+  document.getElementById('ui-confirm-cancel').addEventListener('click', () => closeUiConfirm(false));
+
+  // ===== 追加機能①：自動保存からの復元（2026-11-26） =====
+  let restoredFromAutosave = false;
+  try {
+    const savedAuto = localStorage.getItem('tbs_autosave_v1');
+    if (savedAuto) {
+      const parsedAuto = JSON.parse(savedAuto);
+      if (parsedAuto && parsedAuto.pieces && parsedAuto.keyframes) {
+        state = parsedAuto;
+        restoredFromAutosave = true;
+      }
+    }
+  } catch (e) { /* localStorageが使えない環境では復元しない */ }
+
+  let currentKfIndex = 0;
+  let selectedPieceId = null;
+  let isPlaying = false;
+  let playTime = 0;
+  let lastTs = null;
+  let draggingId = null;
+  let historyStack = [];
+  let dragStartSnapshot = null;
+  let hasDraggedMoved = false;
+  const btnUndo = document.getElementById('btn-undo');
+
+  // 編集時ズーム・パン状態（論理座標 800x500 上のビューボックス中心と倍率）
+  let zoomLevel = 1.0; // 1.0 ～ 2.5
+  let viewCenter = { x: 400, y: 250 };
+  let isPanning = false;
+  let panLastSvg = null;
+
+  function getActiveViewBox() {
+    const z = isPlaying ? 1.0 : zoomLevel;
+    const vw = 800 / z;
+    const vh = 500 / z;
+    const cx = isPlaying ? 400 : Math.max(vw / 2, Math.min(800 - vw / 2, viewCenter.x));
+    const cy = isPlaying ? 250 : Math.max(vh / 2, Math.min(500 - vh / 2, viewCenter.y));
+    return {
+      x: cx - vw / 2,
+      y: cy - vh / 2,
+      w: vw,
+      h: vh
+    };
+  }
+
+  function applyViewBox() {
+    const vb = getActiveViewBox();
+    svg.setAttribute('viewBox', `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+    const zLbl = document.getElementById('zoom-label');
+    if (zLbl) {
+      const dispZ = isPlaying ? 1.0 : zoomLevel;
+      zLbl.textContent = `${Math.round(dispZ * 100)}%`;
+    }
+  }
+
+  function setZoom(nextZoom, pivotLogical) {
+    const clamped = Math.max(1.0, Math.min(2.5, Math.round(nextZoom * 10) / 10));
+    if (clamped <= 1.0) {
+      zoomLevel = 1.0;
+      viewCenter = { x: 400, y: 250 };
+    } else {
+      const oldVb = getActiveViewBox();
+      const px = pivotLogical ? pivotLogical.x : (oldVb.x + oldVb.w / 2);
+      const py = pivotLogical ? pivotLogical.y : (oldVb.y + oldVb.h / 2);
+      const nw = 800 / clamped;
+      const nh = 500 / clamped;
+      const rx = (px - oldVb.x) / oldVb.w;
+      const ry = (py - oldVb.y) / oldVb.h;
+      const nMinX = Math.max(0, Math.min(800 - nw, px - rx * nw));
+      const nMinY = Math.max(0, Math.min(500 - nh, py - ry * nh));
+      zoomLevel = clamped;
+      viewCenter = { x: nMinX + nw / 2, y: nMinY + nh / 2 };
+    }
+    applyViewBox();
+  }
+
+  function updateUndoButton() {
+    if (!btnUndo) return;
+    btnUndo.disabled = historyStack.length === 0 || isPlaying;
+    btnUndo.style.opacity = btnUndo.disabled ? '0.45' : '1';
+  }
+
+  function createSnapshot() {
+    return JSON.stringify({
+      state: state,
+      currentKfIndex: currentKfIndex,
+      selectedPieceId: selectedPieceId
+    });
+  }
+
+  function pushHistory(snapshotStr) {
+    const snap = snapshotStr || createSnapshot();
+    if (historyStack.length > 0 && historyStack[historyStack.length - 1] === snap) return;
+    historyStack.push(snap);
+    if (historyStack.length > 40) historyStack.shift();
+    updateUndoButton();
+  }
+
+  function undoLastAction() {
+    if (historyStack.length === 0 || isPlaying) return;
+    const prev = JSON.parse(historyStack.pop());
+    state = prev.state;
+    currentKfIndex = Math.min(prev.currentKfIndex, state.keyframes.length - 1);
+    selectedPieceId = prev.selectedPieceId;
+    syncPitchControlsUI();
+    syncControlsFromKf();
+    renderUI();
+    renderPitch();
+    updateUndoButton();
+  }
+
+  btnUndo.addEventListener('click', undoLastAction);
+
+  const svg = document.getElementById('pitch');
+  const piecesLayer = document.getElementById('pieces-layer');
+  const ghostLayer = document.getElementById('ghost-layer');
+  const captionDisplay = document.getElementById('caption-display');
+  const kfListEl = document.getElementById('kf-list');
+  const inputTime = document.getElementById('input-time');
+  const inputCaption = document.getElementById('input-caption');
+  const inputLabel = document.getElementById('input-label');
+  const selectedInfo = document.getElementById('selected-info');
+  const btnDelPiece = document.getElementById('btn-del-piece');
+  const modeBadge = document.getElementById('mode-badge');
+  const timeIndicator = document.getElementById('time-indicator');
+  const chkLoop = document.getElementById('chk-loop');
+
+  function ensurePitchConfig() {
+    if (!state.pitch) {
+      state.pitch = { kind: 'full' };
+    }
+  }
+
+  function logicalToSvg(lx, ly) {
+    return { x: lx, y: ly };
+  }
+
+  function svgToLogical(sx, sy) {
+    return { x: sx, y: sy };
+  }
+
+  function buildPitchLinesMarkup(kind) {
+    const stroke = '#ffffff';
+    const subStroke = 'rgba(255,255,255,0.65)';
+    let lines = [];
+
+    // 芝生ストライプ（横縞）
+    for (let i = 0; i < 8; i++) {
+      if (i % 2 === 1) {
+        lines.push(`<rect x="${20 + i * 95}" y="20" width="95" height="460" fill="rgba(255,255,255,0.035)" />`);
+      }
+    }
+
+    if (kind === 'blank') {
+      lines.push(`<rect x="20" y="20" width="760" height="460" fill="none" stroke="${subStroke}" stroke-width="2" stroke-dasharray="8,6" />`);
+      return lines.join('');
+    }
+
+    // 外枠タッチライン・ゴールライン
+    lines.push(`<rect x="20" y="20" width="760" height="460" fill="none" stroke="${stroke}" stroke-width="3" />`);
+
+    if (kind === 'full') {
+      lines.push(`<line x1="400" y1="20" x2="400" y2="480" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<circle cx="400" cy="250" r="65" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<circle cx="400" cy="250" r="4" fill="${stroke}" />`);
+      // 左右ペナルティエリア＆ゴールエリア
+      lines.push(`<rect x="20" y="120" width="120" height="260" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<rect x="20" y="185" width="45" height="130" fill="none" stroke="${stroke}" stroke-width="2" />`);
+      lines.push(`<path d="M 140 205 A 48 48 0 0 1 140 295" fill="none" stroke="${stroke}" stroke-width="2" />`);
+      lines.push(`<rect x="660" y="120" width="120" height="260" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<rect x="735" y="185" width="45" height="130" fill="none" stroke="${stroke}" stroke-width="2" />`);
+      lines.push(`<path d="M 660 205 A 48 48 0 0 0 660 295" fill="none" stroke="${stroke}" stroke-width="2" />`);
+    } else if (kind === 'half') {
+      // ハーフコート（下がゴールライン、上がハーフライン）
+      lines.push(`<line x1="20" y1="70" x2="780" y2="70" stroke="${stroke}" stroke-width="3" />`);
+      lines.push(`<path d="M 330 70 A 70 70 0 0 0 470 70" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<circle cx="400" cy="70" r="4" fill="${stroke}" />`);
+      // 下側ペナルティエリア＆ゴールエリア
+      lines.push(`<rect x="210" y="340" width="380" height="140" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<rect x="315" y="420" width="170" height="60" fill="none" stroke="${stroke}" stroke-width="2" />`);
+      lines.push(`<path d="M 340 340 A 65 65 0 0 1 460 340" fill="none" stroke="${stroke}" stroke-width="2" />`);
+    } else if (kind === 'penalty') {
+      // ペナルティエリア付近（下がゴールライン）
+      lines.push(`<rect x="130" y="210" width="540" height="270" fill="none" stroke="${stroke}" stroke-width="3" />`);
+      lines.push(`<rect x="275" y="370" width="250" height="110" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<circle cx="400" cy="405" r="4" fill="${stroke}" />`);
+      lines.push(`<path d="M 320 210 A 85 85 0 0 0 480 210" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      // バイタル・ミドルゾーン目安ライン
+      lines.push(`<line x1="20" y1="125" x2="780" y2="125" stroke="${subStroke}" stroke-width="2" stroke-dasharray="8,6" />`);
+    } else if (kind === 'futsal') {
+      lines.push(`<line x1="400" y1="20" x2="400" y2="480" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<circle cx="400" cy="250" r="55" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<circle cx="400" cy="250" r="3.5" fill="${stroke}" />`);
+      // フットサル／少年サッカー風のペナルティエリア
+      lines.push(`<path d="M 20 140 L 105 140 A 110 110 0 0 1 105 360 L 20 360" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<circle cx="135" cy="250" r="3.5" fill="${stroke}" />`);
+      lines.push(`<path d="M 780 140 L 695 140 A 110 110 0 0 0 695 360 L 780 360" fill="none" stroke="${stroke}" stroke-width="2.5" />`);
+      lines.push(`<circle cx="665" cy="250" r="3.5" fill="${stroke}" />`);
+    }
+
+    return lines.join('');
+  }
+
+  function renderPitchLines() {
+    ensurePitchConfig();
+    const layer = document.getElementById('pitch-lines-layer');
+    if (!layer) return;
+    layer.innerHTML = buildPitchLinesMarkup(state.pitch.kind || 'full');
+  }
+
+  function smoothstep(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function sortKeyframes() {
+    const currentKf = state.keyframes[currentKfIndex];
+    state.keyframes.sort((a, b) => a.time - b.time);
+    currentKfIndex = Math.max(0, state.keyframes.indexOf(currentKf));
+  }
+
+  function getInterpolatedState(t) {
+    const kfs = state.keyframes;
+    if (kfs.length === 0) return { positions: {}, gazes: {}, gazeLengths: {}, caption: '' };
+    if (kfs.length === 1 || t <= kfs[0].time) {
+      return { positions: kfs[0].positions, gazes: kfs[0].gazes || {}, gazeLengths: kfs[0].gazeLengths || {}, caption: kfs[0].caption };
+    }
+    const lastKf = kfs[kfs.length - 1];
+    if (t >= lastKf.time) {
+      return { positions: lastKf.positions, gazes: lastKf.gazes || {}, gazeLengths: lastKf.gazeLengths || {}, caption: lastKf.caption };
+    }
+
+    for (let i = 0; i < kfs.length - 1; i++) {
+      const k1 = kfs[i];
+      const k2 = kfs[i + 1];
+      if (t >= k1.time && t <= k2.time) {
+        const span = k2.time - k1.time;
+        const ratio = span > 0 ? smoothstep((t - k1.time) / span) : 0;
+        const pos = {};
+        state.pieces.forEach(p => {
+          const p1 = k1.positions[p.id] || { x: 400, y: 250 };
+          const p2 = k2.positions[p.id] || p1;
+          pos[p.id] = {
+            x: lerp(p1.x, p2.x, ratio),
+            y: lerp(p1.y, p2.y, ratio)
+          };
+        });
+        const g1 = k1.gazes || {};
+        const g2 = k2.gazes || g1;
+        const l1 = k1.gazeLengths || {};
+        const l2 = k2.gazeLengths || l1;
+        const gazes = {};
+        const gazeLengths = {};
+        state.pieces.forEach(p => {
+          const a1 = g1[p.id];
+          const a2 = g2[p.id];
+          if (typeof a1 === 'number' && typeof a2 === 'number') {
+            let diff = ((a2 - a1 + 540) % 360) - 180;
+            gazes[p.id] = (a1 + diff * ratio + 360) % 360;
+          } else if (typeof a1 === 'number') {
+            gazes[p.id] = a1;
+          } else if (typeof a2 === 'number') {
+            gazes[p.id] = a2;
+          }
+          const len1 = (typeof l1[p.id] === 'number') ? l1[p.id] : 1.0;
+          const len2 = (typeof l2[p.id] === 'number') ? l2[p.id] : len1;
+          gazeLengths[p.id] = lerp(len1, len2, ratio);
+        });
+        return { positions: pos, gazes: gazes, gazeLengths: gazeLengths, caption: k1.caption };
+      }
+    }
+    return { positions: lastKf.positions, gazes: lastKf.gazes || {}, gazeLengths: lastKf.gazeLengths || {}, caption: lastKf.caption };
+  }
+
+  function renderPitch() {
+    renderPitchLines();
+    piecesLayer.innerHTML = '';
+    ghostLayer.innerHTML = '';
+
+    let activePositions = {};
+    let activeGazes = {};
+    let activeGazeLengths = {};
+    let activeCaption = '';
+
+    if (isPlaying) {
+      const res = getInterpolatedState(playTime);
+      activePositions = res.positions;
+      activeGazes = res.gazes || {};
+      activeGazeLengths = res.gazeLengths || {};
+      activeCaption = res.caption;
+    } else {
+      const kf = state.keyframes[currentKfIndex];
+      activePositions = kf ? kf.positions : {};
+      activeGazes = (kf && kf.gazes) ? kf.gazes : {};
+      activeGazeLengths = (kf && kf.gazeLengths) ? kf.gazeLengths : {};
+      activeCaption = kf ? kf.caption : '';
+
+      // 編集モード時：選択中の駒の移動軌跡（前後のコマとの線）を表示
+      if (selectedPieceId && state.keyframes.length > 1) {
+        let points = [];
+        state.keyframes.forEach(k => {
+          if (k.positions[selectedPieceId]) {
+            const sp = logicalToSvg(k.positions[selectedPieceId].x, k.positions[selectedPieceId].y);
+            points.push(`${sp.x.toFixed(1)},${sp.y.toFixed(1)}`);
+          }
+        });
+        if (points.length > 1) {
+          const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+          poly.setAttribute('points', points.join(' '));
+          poly.setAttribute('fill', 'none');
+          poly.setAttribute('stroke', '#fde047');
+          poly.setAttribute('stroke-width', '2.5');
+          poly.setAttribute('stroke-dasharray', '5,5');
+          poly.setAttribute('opacity', '0.8');
+          ghostLayer.appendChild(poly);
+        }
+      }
+
+      // ===== 追加機能⑤：ボールの軌跡（点線・オレンジ、チェックボックスで切替） =====
+      const chkBallTrail = document.getElementById('chk-ball-trail');
+      if (chkBallTrail && chkBallTrail.checked && state.keyframes.length > 1) {
+        state.pieces.filter(p => p.type === 'ball').forEach(ball => {
+          let pts = [];
+          state.keyframes.forEach(k => {
+            if (k.positions[ball.id]) {
+              const bp = logicalToSvg(k.positions[ball.id].x, k.positions[ball.id].y);
+              pts.push(`${bp.x.toFixed(1)},${bp.y.toFixed(1)}`);
+            }
+          });
+          if (pts.length > 1) {
+            const bpoly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+            bpoly.setAttribute('points', pts.join(' '));
+            bpoly.setAttribute('fill', 'none');
+            bpoly.setAttribute('stroke', '#f97316');
+            bpoly.setAttribute('stroke-width', '3');
+            bpoly.setAttribute('stroke-dasharray', '7,5');
+            bpoly.setAttribute('opacity', '0.9');
+            ghostLayer.appendChild(bpoly);
+          }
+        });
+      }
+    }
+
+    captionDisplay.textContent = activeCaption || '（キャプション未設定）';
+
+    const visScale = 1;
+    state.pieces.forEach(piece => {
+      const pos = activePositions[piece.id] || { x: 400, y: 250 };
+      const sp = logicalToSvg(pos.x, pos.y);
+      const sc = (piece.scale || 1) * visScale;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('transform', `translate(${sp.x.toFixed(1)}, ${sp.y.toFixed(1)}) scale(${sc.toFixed(3)})`);
+      if (!isPlaying) {
+        g.setAttribute('class', 'draggable');
+        g.dataset.id = piece.id;
+      }
+
+      const isSelected = !isPlaying && piece.id === selectedPieceId;
+
+      // スマホで指でつかみやすくするための透明な大きめヒットエリア（半径28相当）
+      if (!isPlaying) {
+        const hit = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        hit.setAttribute('r', String(Math.max(24, 28 / sc)));
+        hit.setAttribute('fill', 'transparent');
+        g.appendChild(hit);
+      }
+
+      if (piece.type === 'ball') {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('r', '12');
+        c.setAttribute('fill', '#ffffff');
+        c.setAttribute('stroke', isSelected ? '#fde047' : '#000000');
+        c.setAttribute('stroke-width', isSelected ? '3.5' : '2.5');
+        g.appendChild(c);
+      } else if (piece.type === 'cone') {
+        const tri = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        tri.setAttribute('points', '0,-12 -11,9 11,9');
+        tri.setAttribute('fill', '#f97316');
+        tri.setAttribute('stroke', isSelected ? '#fde047' : '#ffffff');
+        tri.setAttribute('stroke-width', isSelected ? '2.5' : '1.5');
+        g.appendChild(tri);
+      } else if (piece.type === 'goal') {
+        const rot = piece.rot || 0;
+        const inner = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        inner.setAttribute('transform', `rotate(${rot})`);
+        // ゴールネット部分（奥行き22px、幅84px）
+        const net = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        net.setAttribute('x', '0');
+        net.setAttribute('y', '-42');
+        net.setAttribute('width', '22');
+        net.setAttribute('height', '84');
+        net.setAttribute('fill', 'rgba(255, 255, 255, 0.22)');
+        net.setAttribute('stroke', isSelected ? '#fde047' : '#e2e8f0');
+        net.setAttribute('stroke-width', '1.5');
+        net.setAttribute('stroke-dasharray', '3,3');
+        inner.appendChild(net);
+        // ゴールフレーム（コの字型：左側が開口部）
+        const frame = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+        frame.setAttribute('points', '0,-42 22,-42 22,42 0,42');
+        frame.setAttribute('fill', 'none');
+        frame.setAttribute('stroke', isSelected ? '#fde047' : '#ffffff');
+        frame.setAttribute('stroke-width', '4');
+        frame.setAttribute('stroke-linecap', 'round');
+        frame.setAttribute('stroke-linejoin', 'round');
+        inner.appendChild(frame);
+        // ゴールポストの丸印（上下端）
+        [-42, 42].forEach(py => {
+          const post = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          post.setAttribute('cx', '0');
+          post.setAttribute('cy', String(py));
+          post.setAttribute('r', '3.5');
+          post.setAttribute('fill', isSelected ? '#fde047' : '#ffffff');
+          inner.appendChild(post);
+        });
+        g.appendChild(inner);
+      } else {
+        const gazeDeg = activeGazes[piece.id];
+        if (typeof gazeDeg === 'number') {
+          const gLen = (typeof activeGazeLengths[piece.id] === 'number') ? activeGazeLengths[piece.id] : 1.0;
+          const reach = Math.round(47 * gLen);
+          const halfSpread = Math.round(14 * Math.min(1.6, Math.max(0.7, Math.sqrt(gLen))));
+          const rad = (halfSpread * Math.PI) / 180;
+          const xEnd = (reach * Math.cos(rad)).toFixed(1);
+          const yTop = (-reach * Math.sin(rad)).toFixed(1);
+          const yBot = (reach * Math.sin(rad)).toFixed(1);
+          const gGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          gGroup.setAttribute('transform', `rotate(${gazeDeg})`);
+          const cone = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          cone.setAttribute('d', `M 19 0 L ${xEnd} ${yTop} A ${reach} ${reach} 0 0 1 ${xEnd} ${yBot} Z`);
+          cone.setAttribute('fill', 'rgba(253, 224, 71, 0.28)');
+          cone.setAttribute('stroke', '#fde047');
+          cone.setAttribute('stroke-width', '1.5');
+          gGroup.appendChild(cone);
+          const tip = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          tip.setAttribute('cx', String(reach + 2));
+          tip.setAttribute('cy', '0');
+          tip.setAttribute('r', '3.5');
+          tip.setAttribute('fill', '#fde047');
+          gGroup.appendChild(tip);
+          g.appendChild(gGroup);
+        }
+        const colors = { blue: '#2563eb', red: '#dc2626', coach: '#7c3aed' };
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('r', '21');
+        c.setAttribute('fill', colors[piece.type] || '#2563eb');
+        c.setAttribute('stroke', isSelected ? '#fde047' : '#ffffff');
+        c.setAttribute('stroke-width', isSelected ? '3.5' : '2.5');
+        g.appendChild(c);
+
+        const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        txt.setAttribute('x', '0');
+        txt.setAttribute('y', '6');
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('fill', '#ffffff');
+        txt.setAttribute('font-size', '15');
+        txt.setAttribute('font-weight', 'bold');
+        txt.textContent = piece.label;
+        g.appendChild(txt);
+      }
+
+      piecesLayer.appendChild(g);
+    });
+    applyViewBox();
+  }
+
+  function renderUI() {
+    kfListEl.innerHTML = '';
+    state.keyframes.forEach((kf, idx) => {
+      const btn = document.createElement('button');
+      btn.textContent = `${kf.time.toFixed(1)}秒`;
+      btn.className = (!isPlaying && idx === currentKfIndex) ? 'active-kf' : 'outline';
+      btn.addEventListener('click', () => {
+        stopPlayback();
+        currentKfIndex = idx;
+        syncControlsFromKf();
+        renderUI();
+        renderPitch();
+      });
+      kfListEl.appendChild(btn);
+    });
+
+    const touchControls = document.getElementById('touch-controls');
+    const inputPosX = document.getElementById('input-pos-x');
+    const inputPosY = document.getElementById('input-pos-y');
+    const selectScale = document.getElementById('select-piece-scale');
+    const btnRotateGoal = document.getElementById('btn-rotate-goal');
+    const gazeWrap = document.getElementById('gaze-control-wrap');
+    const gazeSlider = document.getElementById('input-gaze-angle');
+    const gazeLabel = document.getElementById('gaze-angle-label');
+    const gazeLenSlider = document.getElementById('input-gaze-length');
+    const gazeLenLabel = document.getElementById('gaze-length-label');
+    const selectedPiece = state.pieces.find(p => p.id === selectedPieceId);
+    if (selectedPiece && !isPlaying) {
+      const typeNames = { blue: '攻撃(青)', red: '守備(赤)', coach: 'コーチ(紫)', ball: 'ボール', cone: 'コーン', goal: 'ゴール' };
+      selectedInfo.textContent = `${typeNames[selectedPiece.type]} ${selectedPiece.label}`;
+      btnDelPiece.style.display = 'inline-block';
+      selectScale.style.display = 'inline-block';
+      selectScale.value = String(selectedPiece.scale || 1);
+      btnRotateGoal.style.display = (selectedPiece.type === 'goal') ? 'inline-block' : 'none';
+      const canHaveGaze = (selectedPiece.type === 'blue' || selectedPiece.type === 'red' || selectedPiece.type === 'coach');
+      gazeWrap.style.display = canHaveGaze ? 'inline-flex' : 'none';
+      if (canHaveGaze) {
+        const kf = state.keyframes[currentKfIndex];
+        const curGaze = (kf && kf.gazes && typeof kf.gazes[selectedPiece.id] === 'number') ? kf.gazes[selectedPiece.id] : null;
+        const curLen = (kf && kf.gazeLengths && typeof kf.gazeLengths[selectedPiece.id] === 'number') ? kf.gazeLengths[selectedPiece.id] : 1.0;
+        gazeLenSlider.value = String(curLen);
+        gazeLenLabel.textContent = `${curLen.toFixed(1)}x`;
+        if (typeof curGaze === 'number') {
+          gazeSlider.value = String(Math.round(curGaze));
+          gazeLabel.textContent = `${Math.round(curGaze)}°`;
+        } else {
+          gazeSlider.value = '0';
+          gazeLabel.textContent = 'OFF';
+        }
+      }
+      touchControls.style.display = 'flex';
+      const kf = state.keyframes[currentKfIndex];
+      const pos = (kf && kf.positions[selectedPiece.id]) ? kf.positions[selectedPiece.id] : { x: 400, y: 250 };
+      inputPosX.value = Math.round(pos.x);
+      inputPosY.value = Math.round(pos.y);
+      if (selectedPiece.type !== 'ball' && selectedPiece.type !== 'cone' && selectedPiece.type !== 'goal') {
+        inputLabel.style.display = 'inline-block';
+        inputLabel.value = selectedPiece.label;
+      } else {
+        inputLabel.style.display = 'none';
+      }
+    } else {
+      selectedInfo.textContent = 'なし（ピッチ上の駒をタップ）';
+      btnDelPiece.style.display = 'none';
+      selectScale.style.display = 'none';
+      btnRotateGoal.style.display = 'none';
+      gazeWrap.style.display = 'none';
+      inputLabel.style.display = 'none';
+      touchControls.style.display = 'none';
+    }
+  }
+
+  function syncControlsFromKf() {
+    const kf = state.keyframes[currentKfIndex];
+    if (!kf) return;
+    inputCaption.value = kf.caption || '';
+    inputTime.value = (kf.time + 2.0).toFixed(1);
+    timeIndicator.textContent = `${kf.time.toFixed(1)}s`;
+  }
+
+  let dragOffset = { x: 0, y: 0 };
+
+  // ポインター（マウス／タッチ）での座標取得
+  function getSvgCoords(evt) {
+    const rect = svg.getBoundingClientRect();
+    const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    const vb = getActiveViewBox();
+    const sx = vb.x + ((clientX - rect.left) / rect.width) * vb.w;
+    const sy = vb.y + ((clientY - rect.top) / rect.height) * vb.h;
+    const logPt = svgToLogical(sx, sy);
+    return {
+      x: Math.max(15, Math.min(785, Math.round(logPt.x))),
+      y: Math.max(15, Math.min(485, Math.round(logPt.y)))
+    };
+  }
+
+  function onPointerDown(evt) {
+    if (isPlaying) return;
+    const coords = getSvgCoords(evt);
+    const kf = state.keyframes[currentKfIndex];
+    const target = evt.target.closest('.draggable');
+    if (target) {
+      draggingId = target.dataset.id;
+      selectedPieceId = draggingId;
+      dragStartSnapshot = createSnapshot();
+      hasDraggedMoved = false;
+      const cur = (kf && kf.positions[draggingId]) ? kf.positions[draggingId] : coords;
+      dragOffset = { x: cur.x - coords.x, y: cur.y - coords.y };
+      renderUI();
+      renderPitch();
+      return;
+    }
+    // 「位置指定」がオンのときはタップした場所を中心にズーム
+    if (isZoomPicking) {
+      evt.preventDefault();
+      const nextZ = zoomLevel < 1.6 ? 1.6 : zoomLevel;
+      focusOnLogicalPoint(coords, nextZ);
+      isZoomPicking = false;
+      updateZoomPickUi();
+      return;
+    }
+    // ズーム中は駒以外をドラッグして視点パン可能にする（マウス・タッチ両対応）
+    if (zoomLevel > 1.0) {
+      evt.preventDefault();
+      isPanning = true;
+      panLastSvg = { x: coords.x, y: coords.y };
+      return;
+    }
+    // 駒以外のピッチ上をタップした場合：「タップした場所へ移動」がオンなら選択中の駒をそこへ移動
+    const chkTapMove = document.getElementById('chk-tap-move');
+    if (selectedPieceId && chkTapMove && chkTapMove.checked && kf) {
+      evt.preventDefault();
+      pushHistory();
+      kf.positions[selectedPieceId] = { x: coords.x, y: coords.y };
+      renderUI();
+      renderPitch();
+    }
+  }
+
+  function onPointerMove(evt) {
+    if (isPlaying) return;
+    if (isPanning && panLastSvg && zoomLevel > 1.0) {
+      evt.preventDefault();
+      const coords = getSvgCoords(evt);
+      const dx = panLastSvg.x - coords.x;
+      const dy = panLastSvg.y - coords.y;
+      const vb = getActiveViewBox();
+      viewCenter.x = Math.max(vb.w / 2, Math.min(800 - vb.w / 2, viewCenter.x + dx));
+      viewCenter.y = Math.max(vb.h / 2, Math.min(500 - vb.h / 2, viewCenter.y + dy));
+      applyViewBox();
+      panLastSvg = getSvgCoords(evt);
+      return;
+    }
+    if (!draggingId) return;
+    evt.preventDefault();
+    const coords = getSvgCoords(evt);
+    const kf = state.keyframes[currentKfIndex];
+    if (kf) {
+      const nx = Math.max(15, Math.min(785, Math.round(coords.x + dragOffset.x)));
+      const ny = Math.max(15, Math.min(485, Math.round(coords.y + dragOffset.y)));
+      if (!hasDraggedMoved && kf.positions[draggingId] && (kf.positions[draggingId].x !== nx || kf.positions[draggingId].y !== ny)) {
+        pushHistory(dragStartSnapshot);
+        hasDraggedMoved = true;
+      }
+      kf.positions[draggingId] = { x: nx, y: ny };
+      document.getElementById('input-pos-x').value = nx;
+      document.getElementById('input-pos-y').value = ny;
+      renderPitch();
+    }
+  }
+
+  function onPointerUp() {
+    draggingId = null;
+    dragStartSnapshot = null;
+    hasDraggedMoved = false;
+    isPanning = false;
+    panLastSvg = null;
+  }
+
+  let isZoomPicking = false;
+
+  function focusOnLogicalPoint(pt, targetZoom) {
+    if (!pt) return;
+    const nextZ = (typeof targetZoom === 'number')
+      ? Math.max(1.3, Math.min(2.5, Math.round(targetZoom * 10) / 10))
+      : (zoomLevel > 1.0 ? zoomLevel : 1.6);
+    const vw = 800 / nextZ;
+    const vh = 500 / nextZ;
+    zoomLevel = nextZ;
+    viewCenter = {
+      x: Math.max(vw / 2, Math.min(800 - vw / 2, pt.x)),
+      y: Math.max(vh / 2, Math.min(500 - vh / 2, pt.y))
+    };
+    applyViewBox();
+  }
+
+  function getSelectedPieceLogicalPos() {
+    if (!selectedPieceId) return null;
+    const kf = state.keyframes[currentKfIndex];
+    if (!kf || !kf.positions || !kf.positions[selectedPieceId]) return null;
+    return kf.positions[selectedPieceId];
+  }
+
+  function updateZoomPickUi() {
+    const chk = document.getElementById('chk-zoom-pick');
+    if (chk) chk.checked = isZoomPicking;
+    svg.style.cursor = (!isPlaying && isZoomPicking) ? 'crosshair' : '';
+  }
+
+  document.getElementById('btn-zoom-in').addEventListener('click', () => {
+    if (isPlaying) return;
+    const selPt = getSelectedPieceLogicalPos();
+    setZoom(zoomLevel + 0.3, selPt || undefined);
+  });
+  document.getElementById('btn-zoom-out').addEventListener('click', () => {
+    if (isPlaying) return;
+    const selPt = getSelectedPieceLogicalPos();
+    setZoom(zoomLevel - 0.3, selPt || undefined);
+  });
+  document.getElementById('btn-zoom-piece').addEventListener('click', () => {
+    if (isPlaying) return;
+    const selPt = getSelectedPieceLogicalPos();
+    if (!selPt) {
+      alert('先にズームしたい駒をタップして選択してください。');
+      return;
+    }
+    const nextZ = zoomLevel < 1.6 ? 1.6 : Math.min(2.5, Math.round((zoomLevel + 0.3) * 10) / 10);
+    focusOnLogicalPoint(selPt, nextZ);
+  });
+  document.getElementById('chk-zoom-pick').addEventListener('change', (e) => {
+    if (isPlaying) {
+      e.target.checked = false;
+      return;
+    }
+    isZoomPicking = !!e.target.checked;
+    updateZoomPickUi();
+  });
+  document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+    isZoomPicking = false;
+    updateZoomPickUi();
+    setZoom(1.0);
+  });
+  svg.addEventListener('wheel', (e) => {
+    if (isPlaying) return;
+    e.preventDefault();
+    const pt = getSvgCoords(e);
+    setZoom(zoomLevel + (e.deltaY < 0 ? 0.2 : -0.2), pt);
+  }, { passive: false });
+
+  // 十字キー微調整＆数値入力イベント
+  document.querySelectorAll('.dpad-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!selectedPieceId || isPlaying) return;
+      const kf = state.keyframes[currentKfIndex];
+      if (!kf || !kf.positions[selectedPieceId]) return;
+      pushHistory();
+      const dx = parseInt(btn.dataset.dx, 10) || 0;
+      const dy = parseInt(btn.dataset.dy, 10) || 0;
+      kf.positions[selectedPieceId].x = Math.max(15, Math.min(785, kf.positions[selectedPieceId].x + dx));
+      kf.positions[selectedPieceId].y = Math.max(15, Math.min(485, kf.positions[selectedPieceId].y + dy));
+      renderUI();
+      renderPitch();
+    });
+  });
+
+  document.getElementById('input-pos-x').addEventListener('change', (e) => {
+    if (!selectedPieceId || isPlaying) return;
+    const kf = state.keyframes[currentKfIndex];
+    if (!kf || !kf.positions[selectedPieceId]) return;
+    pushHistory();
+    const val = Math.max(15, Math.min(785, parseInt(e.target.value, 10) || 400));
+    kf.positions[selectedPieceId].x = val;
+    renderUI();
+    renderPitch();
+  });
+
+  document.getElementById('input-pos-y').addEventListener('change', (e) => {
+    if (!selectedPieceId || isPlaying) return;
+    const kf = state.keyframes[currentKfIndex];
+    if (!kf || !kf.positions[selectedPieceId]) return;
+    pushHistory();
+    const val = Math.max(15, Math.min(485, parseInt(e.target.value, 10) || 250));
+    kf.positions[selectedPieceId].y = val;
+    renderUI();
+    renderPitch();
+  });
+
+  svg.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+
+  svg.addEventListener('touchstart', onPointerDown, { passive: false });
+  window.addEventListener('touchmove', onPointerMove, { passive: false });
+  window.addEventListener('touchend', onPointerUp);
+
+  // 再生ループ
+  let playSpeed = 1.0;
+
+  function stepKeyframe(delta) {
+    if (!state.keyframes || state.keyframes.length === 0) return;
+    stopPlayback();
+    const nextIdx = Math.max(0, Math.min(state.keyframes.length - 1, currentKfIndex + delta));
+    currentKfIndex = nextIdx;
+    syncControlsFromKf();
+    renderUI();
+    renderPitch();
+  }
+
+  document.getElementById('btn-prev-kf').addEventListener('click', () => stepKeyframe(-1));
+  document.getElementById('btn-next-kf').addEventListener('click', () => stepKeyframe(1));
+  document.getElementById('select-play-speed').addEventListener('change', (e) => {
+    playSpeed = parseFloat(e.target.value) || 1.0;
+  });
+
+  function tick(ts) {
+    if (!isPlaying) return;
+    if (lastTs !== null) {
+      const dt = ((ts - lastTs) / 1000) * playSpeed;
+      const maxTime = state.keyframes[state.keyframes.length - 1].time;
+      playTime += dt;
+      if (playTime > maxTime) {
+        if (chkLoop.checked && maxTime > 0) {
+          playTime = playTime % maxTime;
+        } else {
+          playTime = maxTime;
+          stopPlayback();
+          return;
+        }
+      }
+      timeIndicator.textContent = `${playTime.toFixed(1)}s / ${maxTime.toFixed(1)}s`;
+      renderPitch();
+    }
+    lastTs = ts;
+    requestAnimationFrame(tick);
+  }
+
+  function startPlayback() {
+    if (state.keyframes.length < 2) {
+      alert('再生するには2つ以上の時間コマを追加してください。');
+      return;
+    }
+    isPlaying = true;
+    isPanning = false;
+    isZoomPicking = false;
+    updateZoomPickUi();
+    applyViewBox();
+    playTime = 0;
+    lastTs = null;
+    modeBadge.textContent = '再生中';
+    modeBadge.classList.add('playing');
+    renderUI();
+    updateUndoButton();
+    requestAnimationFrame(tick);
+  }
+
+  function stopPlayback() {
+    isPlaying = false;
+    lastTs = null;
+    applyViewBox();
+    modeBadge.textContent = '編集モード（ドラッグで移動）';
+    modeBadge.classList.remove('playing');
+    syncControlsFromKf();
+    renderUI();
+    renderPitch();
+    updateUndoButton();
+  }
+
+  document.getElementById('btn-play').addEventListener('click', startPlayback);
+  document.getElementById('btn-stop').addEventListener('click', stopPlayback);
+
+  // キーフレーム追加・削除
+  document.getElementById('btn-add-kf').addEventListener('click', () => {
+    stopPlayback();
+    const t = parseFloat(inputTime.value);
+    if (isNaN(t) || t < 0) return;
+    pushHistory();
+    const baseKf = state.keyframes[currentKfIndex];
+    const clonedPositions = JSON.parse(JSON.stringify(baseKf ? baseKf.positions : {}));
+    const clonedGazes = JSON.parse(JSON.stringify((baseKf && baseKf.gazes) ? baseKf.gazes : {}));
+    const clonedGazeLengths = JSON.parse(JSON.stringify((baseKf && baseKf.gazeLengths) ? baseKf.gazeLengths : {}));
+    const existingIdx = state.keyframes.findIndex(k => Math.abs(k.time - t) < 0.05);
+    if (existingIdx >= 0) {
+      state.keyframes[existingIdx].positions = clonedPositions;
+      currentKfIndex = existingIdx;
+    } else {
+      state.keyframes.push({
+        time: t,
+        caption: baseKf ? baseKf.caption : '',
+        positions: clonedPositions,
+        gazes: clonedGazes,
+        gazeLengths: clonedGazeLengths
+      });
+      sortKeyframes();
+      currentKfIndex = state.keyframes.findIndex(k => Math.abs(k.time - t) < 0.05);
+    }
+    syncControlsFromKf();
+    renderUI();
+    renderPitch();
+  });
+
+  document.getElementById('btn-del-kf').addEventListener('click', () => {
+    stopPlayback();
+    if (state.keyframes.length <= 1) {
+      alert('最後の1コマは削除できません。');
+      return;
+    }
+    pushHistory();
+    state.keyframes.splice(currentKfIndex, 1);
+    currentKfIndex = Math.max(0, currentKfIndex - 1);
+    syncControlsFromKf();
+    renderUI();
+    renderPitch();
+  });
+
+  inputCaption.addEventListener('focus', () => {
+    if (!isPlaying) pushHistory();
+  });
+
+  inputCaption.addEventListener('input', () => {
+    const kf = state.keyframes[currentKfIndex];
+    if (kf) {
+      kf.caption = inputCaption.value;
+      renderPitch();
+    }
+  });
+
+  // 駒の追加・編集・削除
+  function getNextSpawnCoords(type) {
+    const typeOffsets = {
+      blue:  { baseX: 240, baseY: 140, stepX: 36, stepY: 42 },
+      red:   { baseX: 520, baseY: 140, stepX: 36, stepY: 42 },
+      coach: { baseX: 400, baseY: 85,  stepX: 44, stepY: 0  },
+      ball:  { baseX: 320, baseY: 250, stepX: 24, stepY: 24 },
+      cone:  { baseX: 680, baseY: 180, stepX: 0,  stepY: 45 },
+      goal:  { baseX: 758, baseY: 250, stepX: -716, stepY: 0 }
+    };
+    const cfg = typeOffsets[type] || { baseX: 320, baseY: 180, stepX: 36, stepY: 36 };
+    const idx = state.pieces.filter(p => p.type === type).length;
+    const rawX = cfg.baseX + ((idx * cfg.stepX) % 220);
+    const rawY = cfg.baseY + ((idx * cfg.stepY) % 240);
+    return {
+      x: Math.max(40, Math.min(760, rawX)),
+      y: Math.max(40, Math.min(460, rawY))
+    };
+  }
+
+  function addPiece(type, prefix) {
+    stopPlayback();
+    pushHistory();
+    const count = state.pieces.filter(p => p.type === type).length + 1;
+    const id = 'piece_' + Date.now() + '_' + Math.floor(Math.random() * 100);
+    const label = prefix ? `${prefix}${count}` : '';
+    const spawn = getNextSpawnCoords(type);
+    state.pieces.push({ id, type, label, scale: 1 });
+    state.keyframes.forEach(kf => {
+      kf.positions[id] = { x: spawn.x, y: spawn.y };
+    });
+    selectedPieceId = id;
+    renderUI();
+    renderPitch();
+  }
+
+  document.getElementById('add-blue').addEventListener('click', () => addPiece('blue', 'B'));
+  document.getElementById('add-red').addEventListener('click', () => addPiece('red', 'R'));
+  document.getElementById('add-coach').addEventListener('click', () => addPiece('coach', 'C'));
+  document.getElementById('add-ball').addEventListener('click', () => addPiece('ball', ''));
+  document.getElementById('add-cone').addEventListener('click', () => addPiece('cone', ''));
+  document.getElementById('add-goal').addEventListener('click', () => {
+    const pKind = (state.pitch && state.pitch.kind) || 'full';
+    const isBottomGoalCourt = (pKind === 'half' || pKind === 'penalty');
+    addPiece('goal', '');
+    const addedGoal = state.pieces[state.pieces.length - 1];
+    const kf = state.keyframes[currentKfIndex];
+    if (isBottomGoalCourt) {
+      if (addedGoal) addedGoal.rot = 270; // ゴール枠を底辺側に向け、開口部を上側（ピッチ側）にする
+      if (kf && addedGoal) {
+        kf.positions[addedGoal.id] = { x: 400, y: 458 };
+      }
+    } else {
+      const goals = state.pieces.filter(p => p.type === 'goal');
+      if (goals.length % 2 === 0) {
+        goals[goals.length - 1].rot = 180;
+      }
+    }
+    renderPitch();
+  });
+
+  let gazeDragStartSnap = null;
+  document.getElementById('input-gaze-angle').addEventListener('pointerdown', () => {
+    if (!selectedPieceId || isPlaying) return;
+    gazeDragStartSnap = createSnapshot();
+  });
+  document.getElementById('input-gaze-angle').addEventListener('input', (e) => {
+    if (!selectedPieceId || isPlaying) return;
+    const kf = state.keyframes[currentKfIndex];
+    if (!kf) return;
+    if (gazeDragStartSnap) {
+      pushHistory(gazeDragStartSnap);
+      gazeDragStartSnap = null;
+    }
+    if (!kf.gazes) kf.gazes = {};
+    const deg = parseInt(e.target.value, 10) || 0;
+    kf.gazes[selectedPieceId] = deg;
+    document.getElementById('gaze-angle-label').textContent = `${deg}°`;
+    renderPitch();
+  });
+  document.getElementById('input-gaze-length').addEventListener('pointerdown', () => {
+    if (!selectedPieceId || isPlaying) return;
+    gazeDragStartSnap = createSnapshot();
+  });
+  document.getElementById('input-gaze-length').addEventListener('input', (e) => {
+    if (!selectedPieceId || isPlaying) return;
+    const kf = state.keyframes[currentKfIndex];
+    if (!kf) return;
+    if (gazeDragStartSnap) {
+      pushHistory(gazeDragStartSnap);
+      gazeDragStartSnap = null;
+    }
+    if (!kf.gazeLengths) kf.gazeLengths = {};
+    const lenVal = parseFloat(e.target.value) || 1.0;
+    kf.gazeLengths[selectedPieceId] = lenVal;
+    if (!kf.gazes) kf.gazes = {};
+    if (typeof kf.gazes[selectedPieceId] !== 'number') {
+      kf.gazes[selectedPieceId] = parseInt(document.getElementById('input-gaze-angle').value, 10) || 0;
+    }
+    document.getElementById('gaze-length-label').textContent = `${lenVal.toFixed(1)}x`;
+    renderPitch();
+  });
+  document.getElementById('btn-clear-gaze').addEventListener('click', () => {
+    if (!selectedPieceId || isPlaying) return;
+    const kf = state.keyframes[currentKfIndex];
+    if (!kf) return;
+    const hasG = kf.gazes && typeof kf.gazes[selectedPieceId] === 'number';
+    const hasL = kf.gazeLengths && typeof kf.gazeLengths[selectedPieceId] === 'number';
+    if (!hasG && !hasL) return;
+    pushHistory();
+    if (hasG) delete kf.gazes[selectedPieceId];
+    if (hasL) delete kf.gazeLengths[selectedPieceId];
+    renderUI();
+    renderPitch();
+  });
+
+    document.getElementById('btn-rotate-goal').addEventListener('click', () => {
+    const p = state.pieces.find(item => item.id === selectedPieceId);
+    if (p && p.type === 'goal') {
+      pushHistory();
+      p.rot = ((p.rot || 0) + 90) % 360;
+      renderPitch();
+    }
+  });
+
+  inputLabel.addEventListener('focus', () => {
+    if (!isPlaying) pushHistory();
+  });
+
+  inputLabel.addEventListener('input', () => {
+    const p = state.pieces.find(item => item.id === selectedPieceId);
+    if (p) {
+      p.label = inputLabel.value;
+      renderPitch();
+    }
+  });
+
+  document.getElementById('select-piece-scale').addEventListener('change', (e) => {
+    const p = state.pieces.find(item => item.id === selectedPieceId);
+    if (p) {
+      pushHistory();
+      p.scale = parseFloat(e.target.value) || 1;
+      renderPitch();
+    }
+  });
+
+  btnDelPiece.addEventListener('click', () => {
+    if (!selectedPieceId) return;
+    pushHistory();
+    state.pieces = state.pieces.filter(p => p.id !== selectedPieceId);
+    state.keyframes.forEach(kf => {
+      delete kf.positions[selectedPieceId];
+    });
+    selectedPieceId = null;
+    renderUI();
+    renderPitch();
+  });
+
+  // モーダル（単体HTML書き出し / JSON保存・読込）
+  const modal = document.getElementById('modal');
+  const modalTitle = document.getElementById('modal-title');
+  const modalTextarea = document.getElementById('modal-textarea');
+  const modalApply = document.getElementById('modal-apply');
+
+  document.getElementById('modal-close').addEventListener('click', () => {
+    modal.style.display = 'none';
+  });
+
+  document.getElementById('modal-copy').addEventListener('click', () => {
+    modalTextarea.select();
+    document.execCommand('copy');
+    alert('クリップボードにコピーしました！');
+  });
+
+  document.getElementById('btn-save-json').addEventListener('click', () => {
+    modalTitle.textContent = '編集データ（保存用JSON）';
+    modalTextarea.value = JSON.stringify(state, null, 2);
+    modalApply.style.display = 'none';
+    modal.style.display = 'flex';
+  });
+
+  document.getElementById('btn-load-json').addEventListener('click', () => {
+    modalTitle.textContent = '編集データの読み込み（JSONを貼り付け）';
+    modalTextarea.value = '';
+    modalApply.style.display = 'inline-block';
+    modal.style.display = 'flex';
+  });
+
+  modalApply.addEventListener('click', () => {
+    try {
+      const parsed = JSON.parse(modalTextarea.value);
+      if (parsed.pieces && parsed.keyframes) {
+        state = parsed;
+        currentKfIndex = 0;
+        selectedPieceId = null;
+        stopPlayback();
+        modal.style.display = 'none';
+      } else {
+        alert('データ形式が正しくありません。');
+      }
+    } catch (e) {
+      alert('JSONの読み込みに失敗しました。');
+    }
+  });
+
+  // 単体再生用HTMLの書き出し
+  document.getElementById('btn-export-html').addEventListener('click', () => {
+    const exportedJson = JSON.stringify(state);
+    const standalone = `<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>作戦ボードアニメーション</title>
+<style>
+  body { margin:0; background:#1e293b; color:#fff; font-family:sans-serif; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; padding:16px; }
+  .box { width:100%; max-width:800px; background:#0f172a; border-radius:12px; overflow:hidden; }
+  svg { display:block; width:100%; height:auto; background:#35704a; }
+  .cap { background:#1e293b; padding:16px; text-align:center; font-size:1.1rem; font-weight:bold; min-height:60px; display:flex; align-items:center; justify-content:center; }
+  .ctrl { display:flex; justify-content:center; align-items:center; gap:12px; padding:12px; }
+  button { background:#2563eb; color:#fff; border:none; border-radius:6px; padding:8px 18px; font-weight:bold; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="box">
+  <svg id="pitch" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="800" height="500" fill="#35704a"/>
+    <g id="pitch-lines"></g>
+    <g id="layer"></g>
+  </svg>
+  <div id="cap" class="cap"></div>
+  <div class="ctrl">
+    <button id="toggle">一時停止</button>
+    <button id="reset" style="background:#475569;">最初から</button>
+    <span id="tlabel" style="font-size:0.9rem; color:#94a3b8;"></span>
+  </div>
+</div>
+<script>
+const data = ${exportedJson};
+const pCfg = data.pitch || { kind: 'full' };
+function toSvgPt(lx, ly){
+  return {x:lx, y:ly};
+}
+(function drawExportPitch(){
+  const g = document.getElementById('pitch-lines');
+  const k = pCfg.kind || 'full', st = '#fff', sub = 'rgba(255,255,255,0.65)';
+  let h = '';
+  for(let i=0;i<8;i++){ if(i%2===1) h += '<rect x="'+(20+i*95)+'" y="20" width="95" height="460" fill="rgba(255,255,255,0.035)"/>'; }
+  if(k==='blank'){ h += '<rect x="20" y="20" width="760" height="460" fill="none" stroke="'+sub+'" stroke-width="2" stroke-dasharray="8,6"/>'; }
+  else {
+    h += '<rect x="20" y="20" width="760" height="460" fill="none" stroke="'+st+'" stroke-width="3"/>';
+    if(k==='full'){
+      h += '<line x1="400" y1="20" x2="400" y2="480" stroke="'+st+'" stroke-width="2.5"/><circle cx="400" cy="250" r="65" fill="none" stroke="'+st+'" stroke-width="2.5"/><circle cx="400" cy="250" r="4" fill="'+st+'"/><rect x="20" y="120" width="120" height="260" fill="none" stroke="'+st+'" stroke-width="2.5"/><rect x="20" y="185" width="45" height="130" fill="none" stroke="'+st+'" stroke-width="2"/><path d="M 140 205 A 48 48 0 0 1 140 295" fill="none" stroke="'+st+'" stroke-width="2"/><rect x="660" y="120" width="120" height="260" fill="none" stroke="'+st+'" stroke-width="2.5"/><rect x="735" y="185" width="45" height="130" fill="none" stroke="'+st+'" stroke-width="2"/><path d="M 660 205 A 48 48 0 0 0 660 295" fill="none" stroke="'+st+'" stroke-width="2"/>';
+    } else if(k==='half'){
+      h += '<line x1="20" y1="70" x2="780" y2="70" stroke="'+st+'" stroke-width="3"/><path d="M 330 70 A 70 70 0 0 0 470 70" fill="none" stroke="'+st+'" stroke-width="2.5"/><circle cx="400" cy="70" r="4" fill="'+st+'"/><rect x="210" y="340" width="380" height="140" fill="none" stroke="'+st+'" stroke-width="2.5"/><rect x="315" y="420" width="170" height="60" fill="none" stroke="'+st+'" stroke-width="2"/><path d="M 340 340 A 65 65 0 0 1 460 340" fill="none" stroke="'+st+'" stroke-width="2"/>';
+    } else if(k==='penalty'){
+      h += '<rect x="130" y="210" width="540" height="270" fill="none" stroke="'+st+'" stroke-width="3"/><rect x="275" y="370" width="250" height="110" fill="none" stroke="'+st+'" stroke-width="2.5"/><circle cx="400" cy="405" r="4" fill="'+st+'"/><path d="M 320 210 A 85 85 0 0 0 480 210" fill="none" stroke="'+st+'" stroke-width="2.5"/><line x1="20" y1="125" x2="780" y2="125" stroke="'+sub+'" stroke-width="2" stroke-dasharray="8,6"/>';
+    } else if(k==='futsal'){
+      h += '<line x1="400" y1="20" x2="400" y2="480" stroke="'+st+'" stroke-width="2.5"/><circle cx="400" cy="250" r="55" fill="none" stroke="'+st+'" stroke-width="2.5"/><circle cx="400" cy="250" r="3.5" fill="'+st+'"/><path d="M 20 140 L 105 140 A 110 110 0 0 1 105 360 L 20 360" fill="none" stroke="'+st+'" stroke-width="2.5"/><circle cx="135" cy="250" r="3.5" fill="'+st+'"/><path d="M 780 140 L 695 140 A 110 110 0 0 0 695 360 L 780 360" fill="none" stroke="'+st+'" stroke-width="2.5"/><circle cx="665" cy="250" r="3.5" fill="'+st+'"/><path d="M 20 140 L 105 140 A 110 110 0 0 1 105 360 L 20 360" fill="none" stroke="'+st+'" stroke-width="2.5"/>';
+    }
+  }
+  g.innerHTML = h;
+})();
+const maxT = data.keyframes[data.keyframes.length - 1].time || 1;
+let elapsed = 0, playing = true, last = null;
+const layer = document.getElementById('layer'), cap = document.getElementById('cap'), tlabel = document.getElementById('tlabel');
+function smoothstep(t){ const c=Math.max(0,Math.min(1,t)); return c*c*(3-2*c); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function render(t){
+  const kfs = data.keyframes;
+  let pos = kfs[0].positions, gazes = kfs[0].gazes || {}, gazeLengths = kfs[0].gazeLengths || {}, text = kfs[0].caption;
+  for(let i=0;i<kfs.length-1;i++){
+    if(t>=kfs[i].time && t<=kfs[i+1].time){
+      const r = smoothstep((t-kfs[i].time)/(kfs[i+1].time-kfs[i].time || 1));
+      pos = {}; gazes = {}; gazeLengths = {}; text = kfs[i].caption;
+      const g1 = kfs[i].gazes || {}, g2 = kfs[i+1].gazes || g1;
+      const l1 = kfs[i].gazeLengths || {}, l2 = kfs[i+1].gazeLengths || l1;
+      data.pieces.forEach(p=>{
+        const a=kfs[i].positions[p.id]||{x:400,y:250}, b=kfs[i+1].positions[p.id]||a;
+        pos[p.id]={x:lerp(a.x,b.x,r), y:lerp(a.y,b.y,r)};
+        if(typeof g1[p.id]==='number' && typeof g2[p.id]==='number'){
+          const diff = ((g2[p.id]-g1[p.id]+540)%360)-180;
+          gazes[p.id] = (g1[p.id]+diff*r+360)%360;
+        } else if(typeof g1[p.id]==='number'){
+          gazes[p.id] = g1[p.id];
+        }
+        const lenA = (typeof l1[p.id]==='number') ? l1[p.id] : 1.0;
+        const lenB = (typeof l2[p.id]==='number') ? l2[p.id] : lenA;
+        gazeLengths[p.id] = lerp(lenA, lenB, r);
+      });
+      break;
+    }
+  }
+  cap.textContent = text;
+  tlabel.textContent = t.toFixed(1)+'s / '+maxT.toFixed(1)+'s';
+  const vSc = 1;
+  layer.innerHTML = data.pieces.map(p=>{
+    const rawPt = pos[p.id]||{x:400,y:250};
+    const pt = toSvgPt(rawPt.x, rawPt.y);
+    const sc = (p.scale||1) * vSc;
+    if(p.type==='ball') return '<g transform="translate('+pt.x+','+pt.y+') scale('+sc+')"><circle r="12" fill="#fff" stroke="#000" stroke-width="2.5"/></g>';
+    if(p.type==='cone') return '<g transform="translate('+pt.x+','+pt.y+') scale('+sc+')"><polygon points="0,-12 -11,9 11,9" fill="#f97316" stroke="#fff" stroke-width="1.5"/></g>';
+    if(p.type==='goal') return '<g transform="translate('+pt.x+','+pt.y+') scale('+sc+') rotate('+(p.rot||0)+')"><rect x="0" y="-42" width="22" height="84" fill="rgba(255,255,255,0.22)" stroke="#e2e8f0" stroke-width="1.5" stroke-dasharray="3,3"/><polyline points="0,-42 22,-42 22,42 0,42" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="0" cy="-42" r="3.5" fill="#fff"/><circle cx="0" cy="42" r="3.5" fill="#fff"/></g>';
+    const gDeg = gazes[p.id];
+    const gLen = (typeof gazeLengths[p.id]==='number') ? gazeLengths[p.id] : 1.0;
+    const reach = Math.round(47 * gLen);
+    const halfSp = Math.round(14 * Math.min(1.6, Math.max(0.7, Math.sqrt(gLen))));
+    const rad = (halfSp * Math.PI) / 180;
+    const xEnd = (reach * Math.cos(rad)).toFixed(1);
+    const yTop = (-reach * Math.sin(rad)).toFixed(1);
+    const yBot = (reach * Math.sin(rad)).toFixed(1);
+    const gazeSvg = (typeof gDeg==='number') ? '<g transform="rotate('+gDeg+')"><path d="M 19 0 L '+xEnd+' '+yTop+' A '+reach+' '+reach+' 0 0 1 '+xEnd+' '+yBot+' Z" fill="rgba(253,224,71,0.28)" stroke="#fde047" stroke-width="1.5"/><circle cx="'+(reach+2)+'" cy="0" r="3.5" fill="#fde047"/></g>' : '';
+    const col = p.type==='red'?'#dc2626':(p.type==='coach'?'#7c3aed':'#2563eb');
+    return '<g transform="translate('+pt.x+','+pt.y+') scale('+sc+')">'+gazeSvg+'<circle r="21" fill="'+col+'" stroke="#fff" stroke-width="2.5"/><text y="6" text-anchor="middle" fill="#fff" font-size="15" font-weight="bold">'+p.label+'</text></g>';
+  }).join('');
+}
+function loop(ts){
+  if(last!==null && playing){ elapsed = (elapsed + (ts-last)/1000) % maxT; }
+  last = ts; render(elapsed); requestAnimationFrame(loop);
+}
+document.getElementById('toggle').onclick = function(){ playing=!playing; this.textContent=playing?'一時停止':'再生'; };
+document.getElementById('reset').onclick = function(){ elapsed=0; render(0); };
+render(0); requestAnimationFrame(loop);
+<\/script>
+</body>
+</html>`;
+    modalTitle.textContent = '単体HTMLコード（このまま保存・共有できます）';
+    modalTextarea.value = standalone;
+    modalApply.style.display = 'none';
+    modal.style.display = 'flex';
+  });
+
+  document.getElementById('btn-preset-reset').addEventListener('click', async () => {
+    if (!await uiConfirm('サンプルに戻しますか？\n自動保存された編集中のデータは消えます。（「名前を付けて保存」したデータは残ります）')) return;
+    try { localStorage.removeItem('tbs_autosave_v1'); } catch (e) {}
+    location.reload();
+  });
+
+  function syncPitchControlsUI() {
+    ensurePitchConfig();
+    const selKind = document.getElementById('select-pitch-kind');
+    if (selKind) selKind.value = state.pitch.kind || 'full';
+  }
+
+  document.getElementById('select-pitch-kind').addEventListener('change', (e) => {
+    ensurePitchConfig();
+    pushHistory();
+    state.pitch.kind = e.target.value;
+    renderPitch();
+  });
+
+  // 外部ライブラリ不要の純JSアニメーションGIFエンコーダ（256色パレット + LZW圧縮）
+  function encodeGif(frames, width, height, delayCs) {
+    function lzwEncode(minCodeSize, indexStream) {
+      const clearCode = 1 << minCodeSize;
+      const eoiCode = clearCode + 1;
+      let codeSize = minCodeSize + 1;
+      let nextCode = eoiCode + 1;
+      let dict = new Map();
+
+      function resetDict() {
+        dict.clear();
+        codeSize = minCodeSize + 1;
+        nextCode = eoiCode + 1;
+      }
+
+      resetDict();
+
+      let bitBuf = 0;
+      let bitCnt = 0;
+      const out = [];
+
+      function writeBits(code, widthBits) {
+        bitBuf |= (code << bitCnt);
+        bitCnt += widthBits;
+        while (bitCnt >= 8) {
+          out.push(bitBuf & 0xff);
+          bitBuf >>= 8;
+          bitCnt -= 8;
+        }
+      }
+
+      function flushBits() {
+        if (bitCnt > 0) {
+          out.push(bitBuf & 0xff);
+          bitBuf = 0;
+          bitCnt = 0;
+        }
+      }
+
+      writeBits(clearCode, codeSize);
+      if (indexStream.length === 0) {
+        writeBits(eoiCode, codeSize);
+        flushBits();
+        return new Uint8Array(out);
+      }
+
+      let curKey = String(indexStream[0]);
+      for (let i = 1; i < indexStream.length; i++) {
+        const sym = indexStream[i];
+        const nextKey = curKey + ',' + sym;
+        if (dict.has(nextKey)) {
+          curKey = nextKey;
+        } else {
+          const curCode = dict.has(curKey) ? dict.get(curKey) : parseInt(curKey, 10);
+          writeBits(curCode, codeSize);
+          if (nextCode < 4096) {
+            dict.set(nextKey, nextCode++);
+            if (nextCode > (1 << codeSize) && codeSize < 12) {
+              codeSize++;
+            }
+          } else {
+            writeBits(clearCode, codeSize);
+            resetDict();
+          }
+          curKey = String(sym);
+        }
+      }
+
+      const lastCode = dict.has(curKey) ? dict.get(curKey) : parseInt(curKey, 10);
+      writeBits(lastCode, codeSize);
+      writeBits(eoiCode, codeSize);
+      flushBits();
+      return new Uint8Array(out);
+    }
+
+    // 共通Webセーフ寄りの量子化パレット（128色：R4 x G4 x B8）
+    const palette = [];
+    for (let r = 0; r < 4; r++) {
+      for (let g = 0; g < 4; g++) {
+        for (let b = 0; b < 8; b++) {
+          palette.push([
+            Math.round((r * 255) / 3),
+            Math.round((g * 255) / 3),
+            Math.round((b * 255) / 7)
+          ]);
+        }
+      }
+    }
+
+    const bytes = [];
+    function pushStr(s) {
+      for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i));
+    }
+    function pushU16(v) {
+      bytes.push(v & 0xff, (v >> 8) & 0xff);
+    }
+
+    // GIF89a ヘッダ + 論理スクリーン記述子
+    pushStr('GIF89a');
+    pushU16(width);
+    pushU16(height);
+    // グローバルカラーテーブル有効(1)、色分解能(7)、ソート(0)、サイズ(6 -> 128色)
+    bytes.push(0x80 | (7 << 4) | 6);
+    bytes.push(0); // 背景色インデックス
+    bytes.push(0); // ピクセルアスペクト比
+
+    // グローバルカラーテーブル
+    for (let i = 0; i < 128; i++) {
+      const c = palette[i] || [0, 0, 0];
+      bytes.push(c[0], c[1], c[2]);
+    }
+
+    // NETSCAPE2.0 ループ拡張ブロック（無限ループ）
+    bytes.push(0x21, 0xff, 11);
+    pushStr('NETSCAPE2.0');
+    bytes.push(3, 1);
+    pushU16(0);
+    bytes.push(0);
+
+    // 各フレームを追加
+    frames.forEach(rgba => {
+      // グラフィックコントロール拡張
+      bytes.push(0x21, 0xf9, 4);
+      bytes.push(0x00); // disposal=0, no transparency
+      pushU16(Math.max(2, Math.round(delayCs)));
+      bytes.push(0); // 透過色インデックス
+      bytes.push(0);
+
+      // 画像記述子
+      bytes.push(0x2c);
+      pushU16(0);
+      pushU16(0);
+      pushU16(width);
+      pushU16(height);
+      bytes.push(0); // ローカルカラーテーブルなし
+
+      // ピクセルインデックス化
+      const idxData = new Uint8Array(width * height);
+      for (let p = 0, i = 0; p < rgba.length; p += 4, i++) {
+        const ri = Math.min(3, Math.round((rgba[p] * 3) / 255));
+        const gi = Math.min(3, Math.round((rgba[p + 1] * 3) / 255));
+        const bi = Math.min(7, Math.round((rgba[p + 2] * 7) / 255));
+        idxData[i] = (ri << 5) | (gi << 3) | bi;
+      }
+
+      const minCodeSize = 7;
+      bytes.push(minCodeSize);
+      const lzw = lzwEncode(minCodeSize, idxData);
+      for (let pos = 0; pos < lzw.length; pos += 255) {
+        const chunk = lzw.subarray(pos, Math.min(lzw.length, pos + 255));
+        bytes.push(chunk.length);
+        for (let k = 0; k < chunk.length; k++) bytes.push(chunk[k]);
+      }
+      bytes.push(0); // ブロック終了
+    });
+
+    bytes.push(0x3b); // GIFトレーラ
+    return new Uint8Array(bytes);
+  }
+
+  function exportAnimationAsGif() {
+    if (!state.keyframes || state.keyframes.length < 2) {
+      alert('GIFを作成するには2つ以上の時間コマを追加してください。');
+      return;
+    }
+    const btnGif = document.getElementById('btn-export-gif');
+    const origText = btnGif.textContent;
+    btnGif.disabled = true;
+    btnGif.textContent = 'GIF生成中...';
+
+    setTimeout(() => {
+      try {
+        const outW = 640;
+        const outH = 440;
+        const fps = 10;
+        const frameDelayCs = Math.round(100 / fps); // 100ms / 10fps = 10cs
+        const maxTime = state.keyframes[state.keyframes.length - 1].time;
+        const duration = Math.max(0.5, maxTime / playSpeed);
+        const totalFrames = Math.min(120, Math.max(8, Math.round(duration * fps)));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+
+        const framesRgba = [];
+        const visScale = 1;
+
+        for (let f = 0; f < totalFrames; f++) {
+          const simTime = (f / Math.max(1, totalFrames - 1)) * maxTime;
+          const interp = getInterpolatedState(simTime);
+
+          // 背景＆ピッチエリア（上400pxがコート、下40pxが字幕帯）
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, outW, outH);
+
+          ctx.save();
+          ctx.scale(outW / 800, 400 / 500);
+          ctx.fillStyle = '#35704a';
+          ctx.fillRect(0, 0, 800, 500);
+
+          // ピッチライン描画
+          const linesGroup = document.getElementById('pitch-lines-layer');
+          if (linesGroup) {
+            const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500"><rect x="0" y="0" width="800" height="500" fill="#35704a"/>${linesGroup.innerHTML}</svg>`;
+            // 同期描画用に軽量なライン再描画
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            const kind = (state.pitch && state.pitch.kind) || 'full';
+            if (kind !== 'blank') {
+              ctx.strokeRect(20, 20, 760, 460);
+              if (kind === 'full' || kind === 'futsal') {
+                ctx.beginPath();
+                ctx.moveTo(400, 20);
+                ctx.lineTo(400, 480);
+                ctx.moveTo(400 + 60, 250);
+                ctx.arc(400, 250, 60, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+              if (kind === 'full') {
+                ctx.strokeRect(20, 120, 120, 260);
+                ctx.strokeRect(660, 120, 120, 260);
+              } else if (kind === 'half') {
+                ctx.beginPath();
+                ctx.moveTo(20, 70);
+                ctx.lineTo(780, 70);
+                ctx.stroke();
+                ctx.strokeRect(210, 340, 380, 140);
+              } else if (kind === 'penalty') {
+                ctx.strokeRect(130, 210, 540, 270);
+                ctx.strokeRect(275, 370, 250, 110);
+              } else if (kind === 'futsal') {
+                ctx.strokeRect(20, 140, 110, 220);
+                ctx.strokeRect(670, 140, 110, 220);
+              }
+            }
+          }
+
+          // 駒描画
+          state.pieces.forEach(piece => {
+            const rawPt = interp.positions[piece.id] || { x: 400, y: 250 };
+            const pt = logicalToSvg(rawPt.x, rawPt.y);
+            const sc = (piece.scale || 1) * visScale;
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            ctx.scale(sc, sc);
+            if (piece.type === 'ball') {
+              ctx.beginPath();
+              ctx.arc(0, 0, 12, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = '#000000';
+              ctx.stroke();
+            } else if (piece.type === 'cone') {
+              ctx.beginPath();
+              ctx.moveTo(0, -12);
+              ctx.lineTo(-11, 9);
+              ctx.lineTo(11, 9);
+              ctx.closePath();
+              ctx.fillStyle = '#f97316';
+              ctx.fill();
+              ctx.lineWidth = 1.5;
+              ctx.strokeStyle = '#ffffff';
+              ctx.stroke();
+            } else if (piece.type === 'goal') {
+              ctx.rotate(((piece.rot || 0) * Math.PI) / 180);
+              ctx.fillStyle = 'rgba(255,255,255,0.22)';
+              ctx.fillRect(0, -42, 22, 84);
+              ctx.beginPath();
+              ctx.moveTo(0, -42);
+              ctx.lineTo(22, -42);
+              ctx.lineTo(22, 42);
+              ctx.lineTo(0, 42);
+              ctx.lineWidth = 4;
+              ctx.strokeStyle = '#ffffff';
+              ctx.stroke();
+            } else {
+              const gDeg = (interp.gazes && typeof interp.gazes[piece.id] === 'number') ? interp.gazes[piece.id] : null;
+              if (typeof gDeg === 'number') {
+                const gLen = (interp.gazeLengths && typeof interp.gazeLengths[piece.id] === 'number') ? interp.gazeLengths[piece.id] : 1.0;
+                const reach = Math.round(47 * gLen);
+                const halfSpread = Math.round(14 * Math.min(1.6, Math.max(0.7, Math.sqrt(gLen))));
+                const rad = (halfSpread * Math.PI) / 180;
+                const xEnd = reach * Math.cos(rad);
+                const yTop = -reach * Math.sin(rad);
+                const yBot = reach * Math.sin(rad);
+                ctx.save();
+                ctx.rotate((gDeg * Math.PI) / 180);
+                ctx.beginPath();
+                ctx.moveTo(19, 0);
+                ctx.lineTo(xEnd, yTop);
+                ctx.arc(0, 0, reach, -rad, rad);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.28)';
+                ctx.fill();
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#fde047';
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(reach + 2, 0, 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#fde047';
+                ctx.fill();
+                ctx.restore();
+              }
+              const colMap = { blue: '#2563eb', red: '#dc2626', coach: '#7c3aed' };
+              ctx.beginPath();
+              ctx.arc(0, 0, 21, 0, Math.PI * 2);
+              ctx.fillStyle = colMap[piece.type] || '#2563eb';
+              ctx.fill();
+              ctx.lineWidth = 2.5;
+              ctx.strokeStyle = '#ffffff';
+              ctx.stroke();
+              ctx.fillStyle = '#ffffff';
+              ctx.font = 'bold 15px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(piece.label || '', 0, 1);
+            }
+            ctx.restore();
+          });
+          ctx.restore();
+
+          // 下部キャプション帯
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 400, outW, 40);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(interp.caption || '', outW / 2, 420);
+
+          framesRgba.push(ctx.getImageData(0, 0, outW, outH).data);
+        }
+
+        const gifBytes = encodeGif(framesRgba, outW, outH, frameDelayCs);
+        const blob = new Blob([gifBytes], { type: 'image/gif' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'tactics-animation.gif';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (err) {
+        alert('GIF書き出し中にエラーが発生しました: ' + err.message);
+      } finally {
+        btnGif.disabled = false;
+        btnGif.textContent = origText;
+      }
+    }, 30);
+  }
+
+  document.getElementById('btn-export-gif').addEventListener('click', exportAnimationAsGif);
+
+
+  // =========================================================
+  // 追加機能 v3（2026-11-26）：①自動保存 ②名前付き保存 ③配置テンプレ ④コマ一覧PNG ⑤ボール軌跡切替
+  // =========================================================
+
+  // ----- ① 自動保存：編集のたびにlocalStorageへ（差分チェック付き） -----
+  let lastAutoSavedStr = '';
+  try { lastAutoSavedStr = JSON.stringify(state); } catch (e) {}
+  function autoSaveNow() {
+    try {
+      const s = JSON.stringify(state);
+      if (s !== lastAutoSavedStr) {
+        localStorage.setItem('tbs_autosave_v1', s);
+        lastAutoSavedStr = s;
+      }
+    } catch (e) { /* 保存できない環境では何もしない */ }
+  }
+  setInterval(autoSaveNow, 1500);
+  window.addEventListener('beforeunload', autoSaveNow);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') autoSaveNow();
+  });
+  if (restoredFromAutosave) {
+    const notice = document.getElementById('restore-notice');
+    if (notice) notice.style.display = 'block';
+  }
+
+  // ----- ② 名前を付けて複数保存 -----
+  const PROJECTS_KEY = 'tbs_projects_v1';
+  function loadProjects() {
+    try {
+      const raw = localStorage.getItem(PROJECTS_KEY);
+      if (!raw) return {};
+      const obj = JSON.parse(raw);
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (e) { return {}; }
+  }
+  function storeProjects(obj) {
+    try { localStorage.setItem(PROJECTS_KEY, JSON.stringify(obj)); } catch (e) {}
+  }
+  function renderProjectList() {
+    const listEl = document.getElementById('project-list');
+    if (!listEl) return;
+    listEl.innerHTML = '';
+    const projects = loadProjects();
+    const names = Object.keys(projects).sort((a, b) => (projects[b].savedAt || 0) - (projects[a].savedAt || 0));
+    if (names.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'font-size:0.82rem; color:#94a3b8;';
+      empty.textContent = '保存したデータはまだありません。';
+      listEl.appendChild(empty);
+      return;
+    }
+    names.forEach(name => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex; align-items:center; gap:8px; background:#0f172a; border:1px solid #475569; border-radius:6px; padding:6px 10px;';
+      const nameSpan = document.createElement('span');
+      nameSpan.style.cssText = 'font-size:0.88rem; font-weight:700; color:#f8fafc; flex:1; word-break:break-all;';
+      nameSpan.textContent = name;
+      const dateSpan = document.createElement('span');
+      dateSpan.style.cssText = 'font-size:0.75rem; color:#94a3b8; white-space:nowrap;';
+      const d = new Date(projects[name].savedAt || Date.now());
+      dateSpan.textContent = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const btnLoad = document.createElement('button');
+      btnLoad.textContent = '読み込む';
+      btnLoad.style.cssText = 'padding:5px 10px; font-size:0.8rem;';
+      btnLoad.addEventListener('click', async () => {
+        const data = loadProjects()[name];
+        if (!data || !data.state) return;
+        if (!await uiConfirm(`「${name}」を読み込みますか？\n今の編集内容は「1つ戻る」で戻せます。`)) return;
+        pushHistory();
+        state = JSON.parse(JSON.stringify(data.state));
+        currentKfIndex = 0;
+        selectedPieceId = null;
+        stopPlayback();
+        ensurePitchConfig();
+        syncPitchControlsUI();
+        syncControlsFromKf();
+        renderUI();
+        renderPitch();
+        updateUndoButton();
+        lastAutoSavedStr = '';
+        autoSaveNow();
+      });
+      const btnDel = document.createElement('button');
+      btnDel.textContent = '削除';
+      btnDel.className = 'outline';
+      btnDel.style.cssText = 'padding:5px 10px; font-size:0.8rem;';
+      btnDel.addEventListener('click', async () => {
+        if (!await uiConfirm(`「${name}」を削除しますか？`)) return;
+        const obj = loadProjects();
+        delete obj[name];
+        storeProjects(obj);
+        renderProjectList();
+      });
+      row.appendChild(nameSpan);
+      row.appendChild(dateSpan);
+      row.appendChild(btnLoad);
+      row.appendChild(btnDel);
+      listEl.appendChild(row);
+    });
+  }
+  document.getElementById('btn-save-project').addEventListener('click', async () => {
+    const input = document.getElementById('input-project-name');
+    const name = (input.value || '').trim();
+    if (!name) { await uiConfirm('名前を入力してください。', true); return; }
+    const obj = loadProjects();
+    if (obj[name] && !await uiConfirm(`「${name}」は既にあります。上書きしますか？`)) return;
+    obj[name] = { savedAt: Date.now(), state: JSON.parse(JSON.stringify(state)) };
+    storeProjects(obj);
+    renderProjectList();
+    await uiConfirm(`「${name}」を保存しました。`, true);
+  });
+  renderProjectList();
+
+  // ----- ③ 8人制 配置テンプレ -----
+  const FORMATIONS = {
+    // [GK, DF..., MF×3, FW...] 論理座標（800x500）。青は左→右へ攻める
+    '232': [[60, 250], [215, 140], [215, 360], [395, 105], [395, 250], [395, 395], [585, 175], [585, 325]],
+    '331': [[60, 250], [210, 105], [210, 250], [210, 395], [395, 105], [395, 250], [395, 395], [590, 250]]
+  };
+  function nextLabelNumber(type, prefix) {
+    let maxN = 0;
+    state.pieces.filter(p => p.type === type).forEach(p => {
+      const m = /(\d+)$/.exec(p.label || '');
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    });
+    return maxN + 1;
+  }
+  function applyFormation(key, teamType) {
+    stopPlayback();
+    pushHistory();
+    const spots = FORMATIONS[key];
+    const curKf = state.keyframes[currentKfIndex];
+    const newIds = new Set();
+    function ensureTeam(type, prefix, mirror) {
+      const team = state.pieces.filter(p => p.type === type);
+      team.sort((a, b) => {
+        const na = parseInt((/(\d+)$/.exec(a.label || '') || [0, 999])[1], 10);
+        const nb = parseInt((/(\d+)$/.exec(b.label || '') || [0, 999])[1], 10);
+        return na - nb;
+      });
+      while (team.length < 8) {
+        const n = nextLabelNumber(type, prefix);
+        const piece = { id: 'piece_' + Date.now() + '_' + Math.floor(Math.random() * 100000), type: type, label: prefix + n, scale: 1 };
+        state.pieces.push(piece);
+        team.push(piece);
+        newIds.add(piece.id);
+      }
+      team.slice(0, 8).forEach((piece, idx) => {
+        // 相手チームは180度回転で向かい合わせにする（左右だけでなく上下も反転し、対応する選手同士が重ならないように）
+        let sx = mirror ? Math.min(770, 800 - spots[idx][0] + 25) : spots[idx][0]; // 赤は自陣側に少し下げて、対応する青と重なりすぎないように
+        let sy = mirror ? 500 - spots[idx][1] : spots[idx][1];
+        if (mirror && spots[idx][1] === 250 && spots[idx][0] > 300) sy = 292; // 中央のMF同士だけは少しずらす（GKは対象外）
+        if (curKf) curKf.positions[piece.id] = { x: sx, y: sy };
+        if (newIds.has(piece.id)) {
+          state.keyframes.forEach(kf => { kf.positions[piece.id] = { x: sx, y: sy }; });
+        }
+      });
+    }
+    if (teamType === 'blue') ensureTeam('blue', 'B', false);
+    else ensureTeam('red', 'R', true);
+    let ball = state.pieces.find(p => p.type === 'ball');
+    if (!ball) {
+      ball = { id: 'piece_' + Date.now() + '_ball', type: 'ball', label: '', scale: 1 };
+      state.pieces.push(ball);
+      state.keyframes.forEach(kf => { kf.positions[ball.id] = { x: 400, y: 250 }; });
+    }
+    selectedPieceId = null;
+    renderUI();
+    renderPitch();
+  }
+  document.getElementById('btn-tpl-b232').addEventListener('click', () => applyFormation('232', 'blue'));
+  document.getElementById('btn-tpl-b331').addEventListener('click', () => applyFormation('331', 'blue'));
+  document.getElementById('btn-tpl-r232').addEventListener('click', () => applyFormation('232', 'red'));
+  document.getElementById('btn-tpl-r331').addEventListener('click', () => applyFormation('331', 'red'));
+
+  // ----- ⑤ ボールの軌跡チェックボックス（再描画） -----
+  document.getElementById('chk-ball-trail').addEventListener('change', () => {
+    if (!isPlaying) renderPitch();
+  });
+
+  // ----- ④ コマ一覧を1枚のPNG画像で書き出し -----
+  async function exportSheet() {
+    if (!state.keyframes || state.keyframes.length === 0) {
+      alert('コマがありません。');
+      return;
+    }
+    if (isPlaying) stopPlayback();
+    const btn = document.getElementById('btn-export-sheet');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '画像生成中...';
+    const savedIdx = currentKfIndex;
+    const savedSel = selectedPieceId;
+    try {
+      const n = state.keyframes.length;
+      const cols = 2, cellW = 800, boardH = 500, capH = 64, cellH = boardH + capH;
+      const rows = Math.ceil(n / cols);
+      const canvas = document.createElement('canvas');
+      canvas.width = cellW * cols;
+      canvas.height = cellH * rows;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const numerals = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳'];
+      for (let i = 0; i < n; i++) {
+        currentKfIndex = i;
+        selectedPieceId = null;
+        renderPitch();
+        const clone = svg.cloneNode(true);
+        clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        clone.setAttribute('width', '800');
+        clone.setAttribute('height', '500');
+        clone.setAttribute('viewBox', '0 0 800 500');
+        clone.setAttribute('font-family', 'sans-serif');
+        const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        bg.setAttribute('x', '0');
+        bg.setAttribute('y', '0');
+        bg.setAttribute('width', '800');
+        bg.setAttribute('height', '500');
+        bg.setAttribute('fill', '#35704a');
+        clone.insertBefore(bg, clone.firstChild);
+        const str = new XMLSerializer().serializeToString(clone);
+        const url = URL.createObjectURL(new Blob([str], { type: 'image/svg+xml;charset=utf-8' }));
+        const cx = (i % cols) * cellW;
+        const cy = Math.floor(i / cols) * cellH;
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => { ctx.drawImage(img, cx, cy, cellW, boardH); URL.revokeObjectURL(url); resolve(); };
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('コマ画像の読み込みに失敗しました')); };
+          img.src = url;
+        });
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(cx, cy + boardH, cellW, capH);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const rawCap = (state.keyframes[i].caption || '').replace(/^[\u2460-\u2473]\s*/, '');
+        let cap = (numerals[i] || ((i + 1) + '.')) + ' ' + rawCap;
+        if (ctx.measureText(cap).width > cellW - 24) {
+          while (cap.length > 4 && ctx.measureText(cap + '…').width > cellW - 24) cap = cap.slice(0, -1);
+          cap = cap + '…';
+        }
+        ctx.fillText(cap, cx + 12, cy + boardH + capH / 2);
+      }
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'tactics-frames.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }, 'image/png');
+    } catch (err) {
+      alert('コマ一覧の書き出し中にエラーが発生しました: ' + err.message);
+    } finally {
+      currentKfIndex = Math.min(savedIdx, state.keyframes.length - 1);
+      selectedPieceId = savedSel;
+      renderUI();
+      renderPitch();
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+  document.getElementById('btn-export-sheet').addEventListener('click', exportSheet);
+
+  // ----- 追加機能⑥：オールクリア（駒もコマも無い、空の状態にする） -----
+  document.getElementById('btn-all-clear').addEventListener('click', async () => {
+    if (!await uiConfirm('すべての駒とコマを消して、空の状態にしますか？\n「1つ戻る」で元に戻せます。')) return;
+    stopPlayback();
+    pushHistory();
+    state.pieces = [];
+    state.keyframes = [{ time: 0, caption: '', positions: {} }];
+    currentKfIndex = 0;
+    selectedPieceId = null;
+    syncControlsFromKf();
+    renderUI();
+    renderPitch();
+    updateUndoButton();
+  });
+
+  // 初期化
+  syncPitchControlsUI();
+  syncControlsFromKf();
+  renderUI();
+  renderPitch();
+  updateUndoButton();
+})();
+</script>
+</body>
+</html>
