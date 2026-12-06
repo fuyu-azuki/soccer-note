@@ -417,6 +417,7 @@ header.top,main,nav.tabs,.toast,.modal-bg{display:none!important}
 </div>
 <div class="bo-bar">
 <button id="boPlayBtn" type="button" style="background:#16a34a;color:#fff;font-size:16px">▶ うごかしてみる</button>
+<button id="boUndoPlayBtn" type="button">↩ うごかす前に もどす</button>
 </div>
 <div class="bo-bar">
 <button id="boModeMoveBtn" class="active" type="button">✋ コマを うごかす</button>
@@ -1233,6 +1234,7 @@ var bPieces = [];
 var bArrows = [];
 var bMode = "move";
 var bPlaying = false;
+var bPrevState = null;
 var B_DEFAULTS = [
 { cls:"me", label:"じぶん", x:0.50, y:0.60 },
 { cls:"ball", label:"⚽", x:0.56, y:0.56 }
@@ -1421,6 +1423,10 @@ break;
 }
 });
 if(!moves.length) return;
+bPrevState = {
+pieces: bPieces.map(function(p){ return { cls:p.cls, x:p.x, y:p.y, id:p.id };}),
+arrows: JSON.parse(JSON.stringify(bArrows))
+};
 bPlaying = true;
 var t0 = null;
 function frame(ts){
@@ -1450,6 +1456,29 @@ bPlaying = false;
 }
 }
 requestAnimationFrame(frame);
+});
+document.getElementById("boUndoPlayBtn").addEventListener("click", function(){
+if(bPlaying) return;
+if(!bPrevState){ toast("まだ もどす場所が ないよ"); return;}
+bPitch.querySelectorAll(".piece").forEach(function(el){ el.remove();});
+bPieces = [];
+var maxId = -1;
+bPrevState.pieces.forEach(function(sd){
+var label = sd.cls==="me"? "じぶん": (sd.cls==="ally"? "味": (sd.cls==="enemy"? "敵": (sd.cls==="ball"? "⚽": "")));
+var el = document.createElement("div");
+el.className = "piece " + sd.cls;
+el.textContent = label;
+bPitch.appendChild(el);
+var p = { el: el, x: sd.x, y: sd.y, cls: sd.cls, id: sd.id };
+bPieces.push(p);
+bPlace(p);
+bAttachDrag(p);
+if(sd.id > maxId) maxId = sd.id;
+});
+bNextId = maxId + 1;
+bArrows = JSON.parse(JSON.stringify(bPrevState.arrows));
+bDrawArrows(null);
+toast("↩ うごかす前に もどしたよ");
 });
 document.getElementById("boardCancelBtn").addEventListener("click", function(){
 document.getElementById("boardOverlay").classList.remove("open");
