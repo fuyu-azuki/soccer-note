@@ -748,6 +748,7 @@ rec.matchMemo = document.getElementById("matchMemo").value.trim();
 }
 data.records.push(rec);
 save();
+clearDraft();
 lastSavedId = rec.id;
 toast("✅ できました！");
 document.getElementById("afterSave").style.display = "block";
@@ -1566,9 +1567,103 @@ if(which==="history") renderHistory();
 document.getElementById("tabWrite").addEventListener("click", function(){ switchView("write");});
 document.getElementById("tabHistory").addEventListener("click", function(){ switchView("history");});
 
+
+/* ---------- 書きかけ下書きの自動保存 ---------- */
+var DRAFT_KEY = KEY + "_draft_v1";
+function collectDraft(){
+var practices = [];
+var sets = document.querySelectorAll("#practiceList .practice-set");
+for(var i=0;i<sets.length;i++){
+practices.push({
+menu: sets[i].querySelector(".p-menu").value,
+aim: sets[i].querySelector(".p-aim").value,
+board: sets[i]._board || null
+});
+}
+return {
+date: document.getElementById("dateInput").value,
+type: currentType,
+practices: practices,
+opponent: document.getElementById("opponentInput").value,
+scoreFor: document.getElementById("scoreFor").value,
+scoreAgainst: document.getElementById("scoreAgainst").value,
+matchMemo: document.getElementById("matchMemo").value,
+good: document.getElementById("goodInput").value,
+bad: document.getElementById("badInput").value,
+next: document.getElementById("nextInput").value,
+personalName: document.getElementById("personalNameW").value,
+personalValue: document.getElementById("personalValueW").value,
+savedAt: Date.now()
+};
+}
+function draftHasContent(d){
+if(!d) return false;
+var texts = [d.opponent,d.scoreFor,d.scoreAgainst,d.matchMemo,d.good,d.bad,d.next,d.personalName,d.personalValue];
+for(var i=0;i<texts.length;i++){ if(String(texts[i]||"").trim()) return true; }
+if(d.type === "match") return true;
+var ps = d.practices || [];
+if(ps.length > 1) return true;
+for(var j=0;j<ps.length;j++){
+if(String(ps[j].menu||"").trim() || String(ps[j].aim||"").trim() || ps[j].board) return true;
+}
+return false;
+}
+function saveDraft(){
+try{
+var d = collectDraft();
+if(draftHasContent(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+else localStorage.removeItem(DRAFT_KEY);
+}catch(e){}
+}
+function clearDraft(){
+try{ localStorage.removeItem(DRAFT_KEY); }catch(e){}
+}
+function restoreDraft(){
+var d = null;
+try{ d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); }catch(e){}
+if(!draftHasContent(d)) return false;
+document.getElementById("dateInput").value = d.date || todayStr();
+setType(d.type === "match"? "match": "practice");
+document.getElementById("practiceList").innerHTML = "";
+var ps = (d.practices && d.practices.length)? d.practices: [{menu:"",aim:"",board:null}];
+for(var i=0;i<ps.length;i++){
+addPracticeSet(ps[i].menu || "", ps[i].aim || "");
+if(ps[i].board){
+var sets = document.querySelectorAll("#practiceList .practice-set");
+var div = sets[sets.length-1];
+div._board = ps[i].board;
+setSetBoardPreview(div);
+}
+}
+document.getElementById("opponentInput").value = d.opponent || "";
+document.getElementById("scoreFor").value = d.scoreFor || "";
+document.getElementById("scoreAgainst").value = d.scoreAgainst || "";
+document.getElementById("matchMemo").value = d.matchMemo || "";
+document.getElementById("goodInput").value = d.good || "";
+document.getElementById("badInput").value = d.bad || "";
+document.getElementById("nextInput").value = d.next || "";
+document.getElementById("personalNameW").value = d.personalName || "";
+document.getElementById("personalValueW").value = d.personalValue || "";
+return true;
+}
+var draftNote = document.createElement("p");
+draftNote.textContent = "✏️ 書いているとちゅうでも、自動で下書きに保存されるよ。";
+draftNote.style.cssText = "text-align:center;color:#4b5563;font-size:13px;margin:10px 0 0";
+document.getElementById("saveBtn").parentNode.insertBefore(draftNote, document.getElementById("saveBtn"));
+document.getElementById("viewWrite").addEventListener("input", saveDraft);
+document.getElementById("viewWrite").addEventListener("change", saveDraft);
+document.getElementById("viewWrite").addEventListener("click", function(){ setTimeout(saveDraft, 0); });
+document.getElementById("boardOkBtn").addEventListener("click", function(){ setTimeout(saveDraft, 0); });
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden") saveDraft(); });
+window.addEventListener("pagehide", saveDraft);
+
 /* ---------- 初期化 ---------- */
+if(restoreDraft()){
+setTimeout(function(){ toast("✏️ とちゅうまで書いた分を もどしたよ"); }, 300);
+} else {
 document.getElementById("dateInput").value = todayStr();
 addPracticeSet("", "");
+}
 renderGoals();
 renderNextAndCheck();
 renderHistory();
