@@ -418,6 +418,7 @@ header.top,main,nav.tabs,.toast,.modal-bg{display:none!important}
 </div>
 <div class="bo-bar">
 <button id="boPlayBtn" type="button" style="background:#16a34a;color:#fff;font-size:16px">▶ うごかしてみる</button>
+<button id="boUndoPlayBtn" type="button">↩ うごかす前に もどす</button>
 </div>
 <div class="bo-bar">
 <button id="boModeMoveBtn" class="active" type="button">✋ コマを うごかす</button>
@@ -748,6 +749,7 @@ rec.matchMemo = document.getElementById("matchMemo").value.trim();
 }
 data.records.push(rec);
 save();
+clearDraft();
 lastSavedId = rec.id;
 toast("✅ できました！");
 document.getElementById("afterSave").style.display = "block";
@@ -790,6 +792,7 @@ for(var i=0;i<rec.practices.length;i++){
 var p = rec.practices[i];
 lines.push("・やった練習：" + (p.menu || "―"));
 if(p.aim) lines.push("　ねらい：" + p.aim);
+if(p.board) lines.push("　⚽ ばめんボード：" + boardViewUrl(p.board));
 }
 }
 } else {
@@ -1234,6 +1237,7 @@ var bPieces = [];
 var bArrows = [];
 var bMode = "move";
 var bPlaying = false;
+var bPrevState = null;
 var B_DEFAULTS = [
 { cls:"me", label:"じぶん", x:0.50, y:0.60 },
 { cls:"ball", label:"⚽", x:0.56, y:0.56 }
@@ -1422,6 +1426,10 @@ break;
 }
 });
 if(!moves.length) return;
+bPrevState = {
+pieces: bPieces.map(function(p){ return { cls:p.cls, x:p.x, y:p.y, id:p.id };}),
+arrows: JSON.parse(JSON.stringify(bArrows))
+};
 bPlaying = true;
 var t0 = null;
 function frame(ts){
@@ -1451,6 +1459,29 @@ bPlaying = false;
 }
 }
 requestAnimationFrame(frame);
+});
+document.getElementById("boUndoPlayBtn").addEventListener("click", function(){
+if(bPlaying) return;
+if(!bPrevState){ toast("まだ もどす場所が ないよ"); return;}
+bPitch.querySelectorAll(".piece").forEach(function(el){ el.remove();});
+bPieces = [];
+var maxId = -1;
+bPrevState.pieces.forEach(function(sd){
+var label = sd.cls==="me"? "じぶん": (sd.cls==="ally"? "味": (sd.cls==="enemy"? "敵": (sd.cls==="ball"? "⚽": "")));
+var el = document.createElement("div");
+el.className = "piece " + sd.cls;
+el.textContent = label;
+bPitch.appendChild(el);
+var p = { el: el, x: sd.x, y: sd.y, cls: sd.cls, id: sd.id };
+bPieces.push(p);
+bPlace(p);
+bAttachDrag(p);
+if(sd.id > maxId) maxId = sd.id;
+});
+bNextId = maxId + 1;
+bArrows = JSON.parse(JSON.stringify(bPrevState.arrows));
+bDrawArrows(null);
+toast("↩ うごかす前に もどしたよ");
 });
 document.getElementById("boardCancelBtn").addEventListener("click", function(){
 document.getElementById("boardOverlay").classList.remove("open");
@@ -1493,6 +1524,38 @@ document.getElementById("boardOverlay").classList.remove("open");
 toast("⚽ ボードを つけたよ！");
 });
 
+/* LINEで送るボード表示リンク */
+function boardViewUrl(board){
+try{
+var s = btoa(JSON.stringify(board)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+return "https://fuyu-azuki.github.io/soccer-note/#board=" + s;
+}catch(e){ return "（ボードあり）";}
+}
+function checkBoardHash(){
+var m = location.hash.match(/#board=([A-Za-z0-9\-_]+)/);
+if(!m) return;
+var old = document.getElementById("boardViewOverlay");
+if(old) old.remove();
+try{
+var s = m[1].replace(/-/g, "+").replace(/_/g, "/");
+while(s.length % 4) s += "=";
+var board = JSON.parse(atob(s));
+var wrap = document.createElement("div");
+wrap.id = "boardViewOverlay";
+wrap.style.cssText = "position:fixed;inset:0;background:#eef6ee;z-index:95;overflow-y:auto;padding:16px 12px";
+wrap.innerHTML = '<div style="max-width:430px;margin:0 auto"><h2 style="text-align:center;color:#14532d">⚽ ばめんボード</h2>' +
+boardSvgHtml(board, false) +
+'<button type="button" id="boardViewClose" style="display:block;width:100%;padding:13px;font-size:16px;font-weight:bold;border-radius:12px;border:2px solid #16a34a;background:#fff;color:#14532d;margin-top:12px">とじる</button></div>';
+document.body.appendChild(wrap);
+document.getElementById("boardViewClose").addEventListener("click", function(){
+wrap.remove();
+history.replaceState(null, "", location.pathname + location.search);
+});
+}catch(e){}
+}
+checkBoardHash();
+window.addEventListener("hashchange", checkBoardHash);
+
 /* ---------- タブ切り替え ---------- */
 function switchView(which){
 document.getElementById("viewWrite").className = "view" + (which==="write"? " active": "");
@@ -1505,9 +1568,103 @@ if(which==="history") renderHistory();
 document.getElementById("tabWrite").addEventListener("click", function(){ switchView("write");});
 document.getElementById("tabHistory").addEventListener("click", function(){ switchView("history");});
 
+
+/* ---------- 書きかけ下書きの自動保存 ---------- */
+var DRAFT_KEY = KEY + "_draft_v1";
+function collectDraft(){
+var practices = [];
+var sets = document.querySelectorAll("#practiceList .practice-set");
+for(var i=0;i<sets.length;i++){
+practices.push({
+menu: sets[i].querySelector(".p-menu").value,
+aim: sets[i].querySelector(".p-aim").value,
+board: sets[i]._board || null
+});
+}
+return {
+date: document.getElementById("dateInput").value,
+type: currentType,
+practices: practices,
+opponent: document.getElementById("opponentInput").value,
+scoreFor: document.getElementById("scoreFor").value,
+scoreAgainst: document.getElementById("scoreAgainst").value,
+matchMemo: document.getElementById("matchMemo").value,
+good: document.getElementById("goodInput").value,
+bad: document.getElementById("badInput").value,
+next: document.getElementById("nextInput").value,
+personalName: document.getElementById("personalNameW").value,
+personalValue: document.getElementById("personalValueW").value,
+savedAt: Date.now()
+};
+}
+function draftHasContent(d){
+if(!d) return false;
+var texts = [d.opponent,d.scoreFor,d.scoreAgainst,d.matchMemo,d.good,d.bad,d.next,d.personalName,d.personalValue];
+for(var i=0;i<texts.length;i++){ if(String(texts[i]||"").trim()) return true; }
+if(d.type === "match") return true;
+var ps = d.practices || [];
+if(ps.length > 1) return true;
+for(var j=0;j<ps.length;j++){
+if(String(ps[j].menu||"").trim() || String(ps[j].aim||"").trim() || ps[j].board) return true;
+}
+return false;
+}
+function saveDraft(){
+try{
+var d = collectDraft();
+if(draftHasContent(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+else localStorage.removeItem(DRAFT_KEY);
+}catch(e){}
+}
+function clearDraft(){
+try{ localStorage.removeItem(DRAFT_KEY); }catch(e){}
+}
+function restoreDraft(){
+var d = null;
+try{ d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); }catch(e){}
+if(!draftHasContent(d)) return false;
+document.getElementById("dateInput").value = d.date || todayStr();
+setType(d.type === "match"? "match": "practice");
+document.getElementById("practiceList").innerHTML = "";
+var ps = (d.practices && d.practices.length)? d.practices: [{menu:"",aim:"",board:null}];
+for(var i=0;i<ps.length;i++){
+addPracticeSet(ps[i].menu || "", ps[i].aim || "");
+if(ps[i].board){
+var sets = document.querySelectorAll("#practiceList .practice-set");
+var div = sets[sets.length-1];
+div._board = ps[i].board;
+setSetBoardPreview(div);
+}
+}
+document.getElementById("opponentInput").value = d.opponent || "";
+document.getElementById("scoreFor").value = d.scoreFor || "";
+document.getElementById("scoreAgainst").value = d.scoreAgainst || "";
+document.getElementById("matchMemo").value = d.matchMemo || "";
+document.getElementById("goodInput").value = d.good || "";
+document.getElementById("badInput").value = d.bad || "";
+document.getElementById("nextInput").value = d.next || "";
+document.getElementById("personalNameW").value = d.personalName || "";
+document.getElementById("personalValueW").value = d.personalValue || "";
+return true;
+}
+var draftNote = document.createElement("p");
+draftNote.textContent = "✏️ 書いているとちゅうでも、自動で下書きに保存されるよ。";
+draftNote.style.cssText = "text-align:center;color:#4b5563;font-size:13px;margin:10px 0 0";
+document.getElementById("saveBtn").parentNode.insertBefore(draftNote, document.getElementById("saveBtn"));
+document.getElementById("viewWrite").addEventListener("input", saveDraft);
+document.getElementById("viewWrite").addEventListener("change", saveDraft);
+document.getElementById("viewWrite").addEventListener("click", function(){ setTimeout(saveDraft, 0); });
+document.getElementById("boardOkBtn").addEventListener("click", function(){ setTimeout(saveDraft, 0); });
+document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden") saveDraft(); });
+window.addEventListener("pagehide", saveDraft);
+
 /* ---------- 初期化 ---------- */
+if(restoreDraft()){
+setTimeout(function(){ toast("✏️ とちゅうまで書いた分を もどしたよ"); }, 300);
+} else {
 document.getElementById("dateInput").value = todayStr();
 addPracticeSet("", "");
+}
 renderGoals();
 renderNextAndCheck();
 renderHistory();
